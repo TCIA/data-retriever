@@ -231,6 +231,8 @@
         </button>
       </div>
       <div class="advanced-settings-body">
+        <p>Drop a manifest anywhere in this window, or browse for a file.</p>
+        <p *ngIf="manifestDropError" class="croissant-review-error" role="alert">{{ manifestDropError }}</p>
         <div class="file-input-row">
           <label class="file-label" for="manifest-file">Manifest file</label>
           <div class="file-input-group">
@@ -370,7 +372,7 @@
           <div class="empty-state">
             <span class="material-icons-outlined">hourglass_empty</span>
             <p>No downloads queued.</p>
-            <small>Select a manifest and start a download to see progress.</small>
+            <small>Drop a manifest here, or click + to select one.</small>
             <button class="fetch-manifest-btn" style="margin-top: 12px;" (click)="openManifestModal()" title="Add a Manifest">
               <span class="material-icons">add</span>
             </button>
