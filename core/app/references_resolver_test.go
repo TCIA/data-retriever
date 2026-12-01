@@ -224,3 +224,23 @@ func TestReferenceResolverRejectsIncorrectCorrelationAndRecoversOnRetry(t *testi
 		t.Fatalf("retry failed: %+v", run.entries)
 	}
 }
+
+func TestReferenceSourceDisplaySlashUsesCanonicalSnapshotName(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path != "/v2/datasets/ACRIN-HNSCC-FDG-PET-CT" {
+			t.Errorf("unexpected identity request: %s", req.URL.Path)
+			http.NotFound(w, req)
+			return
+		}
+		_, _ = w.Write([]byte(`{"datasets":[{"short_title":"ACRIN-HNSCC-FDG-PET-CT","doi":"10.7937/K9/TCIA.2016.JQEJZZNG","tcia_page":"https://www.cancerimagingarchive.net/collection/acrin-hnscc-fdg-pet-ct/"}]}`))
+	}))
+	defer srv.Close()
+	entry := &datasetReference{Name: "ACRIN-HNSCC-FDG-PET/CT", Selection: []string{"Referenced; source-image downloads excluded"}}
+	err := resolveReferenceIdentities(context.Background(), srv.Client(), srv.URL+"/v2/files/resolve-dois", []*datasetReference{entry})
+	if err != nil || entry.DOI != "10.7937/k9/tcia.2016.jqejzzng" || entry.Name != "ACRIN-HNSCC-FDG-PET-CT" || entry.IdentityResolution != "Matched snapshot dataset identity" {
+		t.Fatalf("unresolved display-name identity: %+v; %v", entry, err)
+	}
+	if len(entry.Selection) != 1 || entry.Selection[0] != "Referenced; source-image downloads excluded" || len(entry.TransferResults) != 0 {
+		t.Fatalf("source selection or transfer provenance changed: %+v", entry)
+	}
+}

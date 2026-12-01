@@ -250,7 +250,12 @@ func resolveReferenceIdentities(ctx context.Context, client *http.Client, endpoi
 		var response struct {
 			Datasets []referenceResolverMatch `json:"datasets"`
 		}
-		status, err := resolverJSON(ctx, client, http.MethodGet, base+"/datasets/"+url.PathEscape(entry.Name), nil, &response)
+		// Croissant descriptions can use display punctuation such as PET/CT.
+		// Snapshot short titles use PET-CT, and an encoded slash cannot pass
+		// through the server's single-segment dataset route. This is a narrow
+		// separator normalization followed by an exact, unique dataset lookup.
+		shortTitle := strings.ReplaceAll(entry.Name, "/", "-")
+		status, err := resolverJSON(ctx, client, http.MethodGet, base+"/datasets/"+url.PathEscape(shortTitle), nil, &response)
 		if status == http.StatusNotFound {
 			entry.IdentityResolution = "No unique snapshot dataset match"
 			continue
