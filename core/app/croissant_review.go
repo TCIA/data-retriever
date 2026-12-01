@@ -7,36 +7,13 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
-var croissantReviewCache struct {
-	sync.Mutex
-	resolver *downloadMetadataResolver
-	created  time.Time
-}
-
-// InspectCroissantManifestWithMetadata may read public WordPress metadata but
-// never fetches nested manifests or payloads. Local metadata works offline.
+// InspectCroissantManifestWithMetadata supplements a local plan using only
+// dataset-scoped snapshot metadata. It never fetches nested manifests/payloads.
 func InspectCroissantManifestWithMetadata(ctx context.Context, path string) (CroissantDownloadPlan, error) {
-	doc, err := readCroissantDocument(path)
-	if err != nil {
-		return CroissantDownloadPlan{}, err
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	croissantReviewCache.Lock()
-	if croissantReviewCache.resolver == nil || time.Since(croissantReviewCache.created) > 5*time.Minute {
-		croissantReviewCache.resolver = &downloadMetadataResolver{client: &http.Client{Timeout: 8 * time.Second}}
-		croissantReviewCache.created = time.Now()
-	}
-	resolver := croissantReviewCache.resolver
-	croissantReviewCache.Unlock()
-	rows := extractCroissantRows(doc)
-	enrichCroissantReview(ctx, rows, resolver)
-	return croissantPlan(croissantDatasetFromDoc(doc), rows), nil
+	return inspectCroissantSnapshot(ctx, path, snapshotReviewAPI, &http.Client{Timeout: 5 * time.Second})
 }
 
 func safeMetadataURL(raw string) string {
@@ -108,41 +85,34 @@ func croissantUnsupportedReason(row croissantDownloadRow) string {
 	return ""
 }
 
-func enrichCroissantReview(ctx context.Context, rows []croissantDownloadRow, resolver *downloadMetadataResolver) {
-	for i := range rows {
-		row := &rows[i]
-		record, _ := resolver.find(ctx, row.DownloadID, row.DownloadURL, "")
-		if record == nil {
-			continue
+func applyCroissantReviewMetadata(row *croissantDownloadRow, record map[string]interface{}) {
+	if title := metadataText(record, "download_title"); title != "" {
+		row.Name = title
+	}
+	setCroissantStringIfEmpty(&row.DataCategories, metadataText(record, "download_type"))
+	setCroissantStringIfEmpty(&row.DataTypes, metadataText(record, "data_type"))
+	setCroissantStringIfEmpty(&row.FileTypes, metadataText(record, "file_type"))
+	terms := croissantMap(record["data_license"])
+	// Do not attach a different license's label to an embedded URI.
+	if row.License == "" || row.License == metadataText(terms, "url") {
+		setCroissantStringIfEmpty(&row.License, metadataText(terms, "url"))
+		setCroissantStringIfEmpty(&row.LicenseName, metadataText(terms, "label"))
+	}
+	// A WordPress download's total cannot describe an arbitrary subset.
+	fullComponent := canonicalCroissantURL(row.DownloadURL) == canonicalCroissantURL(metadataText(record, "download_url", "download_file"))
+	if !fullComponent && row.RecordCount != "" {
+		countField := ""
+		switch normalize(row.RetrievalKey) {
+		case "seriesinstanceuid", "seriesuid", "drsuri":
+			countField = "series_count"
+		case "imageurl", "wsiimageurl":
+			countField = "image_count"
 		}
-		if title := metadataText(record, "download_title"); title != "" {
-			row.Name = title
-		}
-		setCroissantStringIfEmpty(&row.DataCategories, metadataText(record, "download_type"))
-		setCroissantStringIfEmpty(&row.DataTypes, metadataText(record, "data_type"))
-		setCroissantStringIfEmpty(&row.FileTypes, metadataText(record, "file_type"))
-		terms := croissantMap(record["data_license"])
-		// Do not attach a different license's label to an embedded URI.
-		if row.License == "" || row.License == metadataText(terms, "url") {
-			setCroissantStringIfEmpty(&row.License, metadataText(terms, "url"))
-			setCroissantStringIfEmpty(&row.LicenseName, metadataText(terms, "label"))
-		}
-		// A WordPress download's total cannot describe an arbitrary subset.
-		fullComponent := canonicalCroissantURL(row.DownloadURL) == canonicalCroissantURL(metadataText(record, "download_url", "download_file"))
-		if !fullComponent && row.RecordCount != "" {
-			countField := ""
-			switch normalize(row.RetrievalKey) {
-			case "seriesinstanceuid", "seriesuid", "drsuri":
-				countField = "series_count"
-			case "imageurl", "wsiimageurl":
-				countField = "image_count"
-			}
-			fullComponent = countField != "" && row.RecordCount == metadataText(record, countField)
-		}
-		if fullComponent && row.PayloadSize == "" {
-			row.PayloadSize = metadataText(record, "download_size")
-			row.PayloadSizeUnit = metadataText(record, "download_size_unit")
-		}
+		fullComponent = countField != "" && row.RecordCount == metadataText(record, countField)
+	}
+	if fullComponent && row.PayloadSize == "" {
+		row.PayloadSize = metadataText(record, "download_size")
+		row.PayloadSizeUnit = metadataText(record, "download_size_unit")
 	}
 }
 

@@ -1,0 +1,87 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+)
+
+func TestCroissantSnapshotEnrichmentIsScopedCachedAndKeepsIDs(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path != "/datasets/example/downloads" || r.URL.Query().Get("limit") != "200" {
+			t.Errorf("unexpected catalog/payload request: %s", r.URL)
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `{"has_more":false,"downloads":[{"download_id":"42","download_title":"Better title","download_url":"https://example.org/table.csv","download_types":["Clinical Data"],"data_types":["Measurement"],"file_types":["CSV"],"license_url":"https://creativecommons.org/licenses/by/4.0/","license_label":"CC BY 4.0","download_size":"2","download_size_unit":"kb"}]}`)
+	}))
+	defer srv.Close()
+	path := filepath.Join(t.TempDir(), "input.json")
+	// No explicit ID: the title participates in the fallback selection hash.
+	doc := `{"@type":"Dataset","name":"Example","url":"https://www.cancerimagingarchive.net/analysis-result/example/","distribution":[{"@type":"FileObject","name":"table.csv","contentUrl":"https://example.org/table.csv"}]}`
+	if err := os.WriteFile(path, []byte(doc), 0600); err != nil {
+		t.Fatal(err)
+	}
+	local, err := InspectCroissantManifest(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		plan, err := inspectCroissantSnapshot(context.Background(), path, srv.URL, srv.Client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		item := plan.Items[0]
+		if item.ID != local.Items[0].ID || item.Name != "Better title" || item.DataCategories != "Clinical Data" || item.DataSize != "2 KB" || item.LicenseName != "CC BY 4.0" {
+			t.Fatalf("wrong enrichment or changed selection ID: %+v", item)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("catalog cache missed: %d calls", calls.Load())
+	}
+}
+
+func TestCroissantSnapshotPaginationFailureAndSubsets(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("cursor") == "second" {
+			fmt.Fprint(w, `{"has_more":false,"downloads":[{"download_id":"42","download_title":"Full cohort","download_url":"https://example.org/full.csv","series":52,"download_size":"5","download_size_unit":"gb"}]}`)
+		} else {
+			fmt.Fprint(w, `{"has_more":true,"next_cursor":"second","downloads":[]}`)
+		}
+	}))
+	defer srv.Close()
+	records, err := snapshotReviewDownloads(context.Background(), srv.Client(), srv.URL, "example")
+	if err != nil || len(records) != 1 {
+		t.Fatalf("pagination: %v %v", records, err)
+	}
+	subset := croissantDownloadRow{DownloadURL: "https://example.org/subset.csv", RetrievalKey: "SeriesInstanceUID", RecordCount: "2", License: "https://example.org/custom-license"}
+	applyCroissantReviewMetadata(&subset, records[0])
+	if subset.PayloadSize != "" || subset.License != "https://example.org/custom-license" {
+		t.Fatalf("subset/terms changed: %+v", subset)
+	}
+	complete := croissantDownloadRow{DownloadURL: "https://example.org/full.csv"}
+	applyCroissantReviewMetadata(&complete, records[0])
+	if complete.PayloadSize != "5" {
+		t.Fatalf("complete component size missing: %+v", complete)
+	}
+
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "offline", 503) }))
+	defer failing.Close()
+	if _, err := snapshotReviewDownloads(context.Background(), failing.Client(), failing.URL, "example"); err == nil {
+		t.Fatal("service failure not reported")
+	}
+}
+
+func TestCroissantSnapshotDoesNotGuessDatasetFromArbitraryURLs(t *testing.T) {
+	doc := map[string]interface{}{"url": "https://example.org/analysis-result/fake/"}
+	if names := croissantSnapshotNames(doc); len(names) != 0 {
+		t.Fatalf("untrusted dataset: %v", names)
+	}
+}
