@@ -60,7 +60,12 @@ func TestCroissantReviewWordPressSizesRespectSubsets(t *testing.T) {
 		{DownloadID: "48105", DownloadURL: "https://example.org/subset.csv", RetrievalKey: "SeriesInstanceUID", RecordCount: "10"},
 		{DownloadID: "48105", DownloadURL: "https://example.org/complete.csv", RetrievalKey: "SeriesInstanceUID", RecordCount: "52"},
 	}
-	enrichCroissantReview(context.Background(), rows, resolver)
+	for i := range rows {
+		record, _ := resolver.find(context.Background(), rows[i].DownloadID, rows[i].DownloadURL, "")
+		if record != nil {
+			applyCroissantReviewMetadata(&rows[i], record)
+		}
+	}
 	if rows[0].PayloadSize != "" || rows[1].PayloadSize != "1.59" || rows[0].DataCategories != "Radiology Images, Image Annotations" || rows[0].Name != "Images" {
 		t.Fatalf("incorrect enrichment: %+v", rows)
 	}

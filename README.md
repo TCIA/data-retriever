@@ -109,6 +109,8 @@ See [Building from Source](#building-from-source).
 
 Drop one manifest file anywhere in the application window to open the Manifest & Destination dialog with that file selected, or click the **+** button in the header to browse. Review the destination and any Croissant components, then click **Fetch Files** to start. To add multiple manifests, drop and start each one separately.
 
+Croissant component checklists appear from the local JSON immediately. Additional download labels, licenses, and sizes load from dataset-scoped TCIA snapshot REST metadata in the background; selection and starting a download do not wait for that request. If metadata is unavailable, the checklist keeps the manifest information.
+
 In the dialog:
 
 - **Manifest file** — path to your `.tcia`, `.s5cmd`, `.csv`, `.tsv`, `.xlsx`, `.json`, or `.jsonld` file. You can also use 'Open With' to select the TCIA Data Retriever and open a manifest directly.
