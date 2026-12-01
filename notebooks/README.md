@@ -2,19 +2,19 @@
 
 `TDR_All_Open_PRs_2026-12-01.ipynb` builds the Python package and headless CLI in a CPU Colab runtime from the same source as the local Mac test app.
 
-The snapshot is commit `360e3e253ae0f99432bd0b6c3611ed713b4ae658`, combining main `8d0d394` with these open PR heads:
+The snapshot is commit `a5e46ff63f86ed437b2fde8e648958edf8459e33`, combining main `8d0d394` with these open PR heads:
 
 | PR | Change | Included head |
 | --- | --- | --- |
 | #18 | Citation DOI resolution and exports | `df23c2a` |
 | #19 | Bounded Croissant test manifests | `b6783dffa2befe5396dca0c3480ac87d884563e0` |
-| #20 | Native manifest drag and drop | `1e27a10` |
+| #20 | Native manifest drag and drop | `786eaf8` |
 
 This integration branch does not merge the PRs into main or publish a release. It does not automatically track later PR updates.
 
 ## Mac GUI
 
-The prepared local app is Apple silicon (arm64). Launch that app explicitly; the header identifies it as `integration-pr18-pr19-pr20-360e3e2`.
+The prepared local app is Apple silicon (arm64). Launch that app explicitly; the header identifies it as `integration-pr18-pr19-pr20-a5e46ff`.
 
 1. Accept the usage agreement.
 2. Without clicking **+**, drag `test-manifests/croissant/saros.analysis-result-nifti-derived.croissant.jsonld` from Finder onto the main window.
@@ -30,9 +30,9 @@ To reproduce the Mac build from the exact snapshot with Go, Node/npm, Xcode comm
 ```sh
 git clone https://github.com/TCIA/data-retriever.git tdr-integration-test
 cd tdr-integration-test
-git checkout --detach 360e3e253ae0f99432bd0b6c3611ed713b4ae658
+git checkout --detach a5e46ff63f86ed437b2fde8e648958edf8459e33
 npm ci --prefix frontend
-make build VERSION=integration-pr18-pr19-pr20-360e3e2
+make build VERSION=integration-pr18-pr19-pr20-a5e46ff
 open -n build/bin/TCIA_Data_Retriever.app
 ```
 
