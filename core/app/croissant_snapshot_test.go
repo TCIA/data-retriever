@@ -20,7 +20,7 @@ func TestCroissantSnapshotEnrichmentIsScopedCachedAndKeepsIDs(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		fmt.Fprint(w, `{"has_more":false,"downloads":[{"download_id":"42","download_title":"Better title","download_url":"https://example.org/table.csv","download_types":["Clinical Data"],"data_types":["Measurement"],"file_types":["CSV"],"license_url":"https://creativecommons.org/licenses/by/4.0/","license_label":"CC BY 4.0","download_size":"2","download_size_unit":"kb"}]}`)
+		_, _ = fmt.Fprint(w, `{"has_more":false,"downloads":[{"download_id":"42","download_title":"Better title","download_url":"https://example.org/table.csv","download_types":["Clinical Data"],"data_types":["Measurement"],"file_types":["CSV"],"license_url":"https://creativecommons.org/licenses/by/4.0/","license_label":"CC BY 4.0","download_size":"2","download_size_unit":"kb"}]}`)
 	}))
 	defer srv.Close()
 	path := filepath.Join(t.TempDir(), "input.json")
@@ -51,9 +51,9 @@ func TestCroissantSnapshotEnrichmentIsScopedCachedAndKeepsIDs(t *testing.T) {
 func TestCroissantSnapshotPaginationFailureAndSubsets(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("cursor") == "second" {
-			fmt.Fprint(w, `{"has_more":false,"downloads":[{"download_id":"42","download_title":"Full cohort","download_url":"https://example.org/full.csv","series":52,"download_size":"5","download_size_unit":"gb"}]}`)
+			_, _ = fmt.Fprint(w, `{"has_more":false,"downloads":[{"download_id":"42","download_title":"Full cohort","download_url":"https://example.org/full.csv","series":52,"download_size":"5","download_size_unit":"gb"}]}`)
 		} else {
-			fmt.Fprint(w, `{"has_more":true,"next_cursor":"second","downloads":[]}`)
+			_, _ = fmt.Fprint(w, `{"has_more":true,"next_cursor":"second","downloads":[]}`)
 		}
 	}))
 	defer srv.Close()
@@ -72,7 +72,7 @@ func TestCroissantSnapshotPaginationFailureAndSubsets(t *testing.T) {
 		t.Fatalf("complete component size missing: %+v", complete)
 	}
 
-	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "offline", 503) }))
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "offline", http.StatusServiceUnavailable) }))
 	defer failing.Close()
 	if _, err := snapshotReviewDownloads(context.Background(), failing.Client(), failing.URL, "example"); err == nil {
 		t.Fatal("service failure not reported")
