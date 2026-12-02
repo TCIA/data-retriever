@@ -109,7 +109,7 @@ See [Building from Source](#building-from-source).
 
 Drop one manifest file anywhere in the application window to open the Manifest & Destination dialog with that file selected, or click the **+** button in the header to browse. Review the destination and any Croissant components, then click **Fetch Files** to start. To add multiple manifests, drop and start each one separately.
 
-Croissant component checklists appear from the local JSON immediately. Additional download labels, licenses, and sizes load from dataset-scoped TCIA snapshot REST metadata in the background; selection and starting a download do not wait for that request. If metadata is unavailable, the checklist keeps the manifest information.
+Croissant component checklists appear from the local JSON immediately. Additional download details load from the TCIA snapshot REST API in the background. If the snapshot service is unavailable, TDR looks for exact download matches through the TCIA WordPress API. You can select components and start downloading while metadata loads. If metadata is unavailable, the checklist keeps the manifest information.
 
 In the dialog:
 

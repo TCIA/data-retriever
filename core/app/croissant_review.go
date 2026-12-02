@@ -10,10 +10,10 @@ import (
 	"time"
 )
 
-// InspectCroissantManifestWithMetadata supplements a local plan using only
-// dataset-scoped snapshot metadata. It never fetches nested manifests/payloads.
+// InspectCroissantManifestWithMetadata supplements a local plan using
+// dataset-scoped TCIA metadata. It never fetches nested manifests/payloads.
 func InspectCroissantManifestWithMetadata(ctx context.Context, path string) (CroissantDownloadPlan, error) {
-	return inspectCroissantSnapshot(ctx, path, snapshotReviewAPI, &http.Client{Timeout: 5 * time.Second})
+	return inspectCroissantSnapshot(ctx, path, snapshotReviewAPI, wordPressAPI, &http.Client{Timeout: 5 * time.Second})
 }
 
 func safeMetadataURL(raw string) string {
