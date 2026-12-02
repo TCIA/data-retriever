@@ -3,11 +3,13 @@ package app
 import (
 	"encoding/csv"
 	"fmt"
-	"github.com/tealeg/xlsx"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"github.com/tealeg/xlsx"
 )
 
 // SpreadSheetDecoder defines behaviour for decoding spreadsheet files.
@@ -103,6 +105,18 @@ func normalize(s string) string {
 	return b.String()
 }
 
+// contentURLColumn opts CSV manifests into file-level retrieval.
+func contentURLColumn(filePath string, header []string) int {
+	if strings.EqualFold(filepath.Ext(filePath), ".csv") {
+		for i, column := range header {
+			if normalize(column) == "contenturl" {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
 func decodeSpreadsheet(filePath string) ([]*FileInfo, error) {
 	file, err := os.Open(filePath)
 	if err != nil {
@@ -125,6 +139,7 @@ func decodeSpreadsheet(filePath string) ([]*FileInfo, error) {
 	}
 
 	header := records[0]
+	contentURLIndex := contentURLColumn(filePath, header)
 	drsURIIndex := -1
 	imageURLIndex := -1
 	nameIndex := -1
@@ -163,12 +178,13 @@ func decodeSpreadsheet(filePath string) ([]*FileInfo, error) {
 		}
 	}
 
-	if drsURIIndex == -1 && imageURLIndex == -1 {
-		return nil, fmt.Errorf("no 'drs_uri', 'imageUrl', 'SeriesInstanceUID', or 'Series UID' column found in %s", file.Name())
+	if contentURLIndex < 0 && drsURIIndex < 0 && imageURLIndex < 0 {
+		return nil, fmt.Errorf("no 'drs_uri', 'imageUrl', 'SeriesInstanceUID', or 'Series UID' column found in %s (CSV also accepts 'contentUrl')", file.Name())
 	}
 
 	var fileInfos []*FileInfo
-	for _, record := range records[1:] {
+	seenContentURLs := make(map[string]struct{})
+	for row, record := range records[1:] {
 		value := func(index int) string {
 			if index >= 0 && index < len(record) {
 				return strings.TrimSpace(record[index])
@@ -198,6 +214,42 @@ func decodeSpreadsheet(filePath string) ([]*FileInfo, error) {
 		}
 		if studyDateIndex != -1 && len(record) > studyDateIndex {
 			studyDate = record[studyDateIndex]
+		}
+
+		if contentURLIndex >= 0 {
+			parsed, err := url.Parse(value(contentURLIndex))
+			if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
+				return nil, fmt.Errorf("CSV record %d: contentUrl must be an absolute HTTPS file URL without credentials or a fragment", row+2)
+			}
+			locator := parsed.String()
+			if _, seen := seenContentURLs[locator]; seen {
+				return nil, fmt.Errorf("CSV record %d: duplicate contentUrl", row+2)
+			}
+			seenContentURLs[locator] = struct{}{}
+			if fileName == "" {
+				fileName = filepath.Base(parsed.Path)
+			}
+			if fileName == "." || fileName == ".." || strings.ContainsAny(fileName, `/\`) {
+				return nil, fmt.Errorf("CSV record %d: contentUrl requires a simple file name", row+2)
+			}
+			file := &FileInfo{
+				DownloadURL: locator,
+				FileName:    fileName,
+				FileSize:    value(sizeIndex),
+				MD5:         value(md5Index),
+				SHA256:      value(sha256Index),
+				Collection:  collection,
+				PatientID:   patientId,
+				StudyID:     studyId,
+				StudyDesc:   studyDesc,
+				StudyDate:   studyDate,
+			}
+			applySpreadsheetMetadata(file, metadataColumns, record)
+			file.SourceSeriesInstanceUID = spreadsheetValue(metadataColumns, record, "SeriesInstanceUID", "Series UID")
+			file.ObjectURI = spreadsheetValue(metadataColumns, record, "objectUri")
+			setDirectFileIdentity(file)
+			fileInfos = append(fileInfos, file)
+			continue
 		}
 
 		if drsURIIndex != -1 {
@@ -250,6 +302,10 @@ func decodeSpreadsheet(filePath string) ([]*FileInfo, error) {
 		}
 	}
 
+	if contentURLIndex >= 0 {
+		return fileInfos, nil
+	}
+
 	// Preserve descriptive metadata independently of the retrieval route. CSV,
 	// TSV and XLSX all use this path; missing/ragged cells remain empty.
 	fileIndex := 0
@@ -293,6 +349,9 @@ func getSeriesInstanceUIDsFromSpreadsheet(filePath string) ([]string, error) {
 	}
 
 	header := records[0]
+	if contentURLColumn(filePath, header) >= 0 {
+		return nil, ErrSeriesInstanceUIDColumnNotFound
+	}
 	seriesInstanceUIDIndex := -1
 	for i, col := range header {
 		if col == "SeriesInstanceUID" || col == "Series UID" {
@@ -315,14 +374,18 @@ func getSeriesInstanceUIDsFromSpreadsheet(filePath string) ([]string, error) {
 	return seriesUIDs, nil
 }
 
+func spreadsheetValue(columns map[string]int, record []string, names ...string) string {
+	for _, name := range names {
+		if index, ok := columns[normalize(name)]; ok && index < len(record) && strings.TrimSpace(record[index]) != "" {
+			return strings.TrimSpace(record[index])
+		}
+	}
+	return ""
+}
+
 func applySpreadsheetMetadata(file *FileInfo, columns map[string]int, record []string) {
 	value := func(names ...string) string {
-		for _, name := range names {
-			if index, ok := columns[normalize(name)]; ok && index < len(record) && strings.TrimSpace(record[index]) != "" {
-				return strings.TrimSpace(record[index])
-			}
-		}
-		return ""
+		return spreadsheetValue(columns, record, names...)
 	}
 	file.LicenseName = value("LicenseName", "license_label")
 	file.LicenseURI = value("LicenseURI", "license_url", "license_uri")

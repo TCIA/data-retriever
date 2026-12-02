@@ -918,6 +918,8 @@ type FileInfo struct {
 	LongitudinalTemporalEventType       string `csv:"LongitudinalTemporalEventType"`
 	LongitudinalTemporalOffsetFromEvent string `csv:"LongitudinalTemporalOffsetFromEvent"`
 	SeriesInstanceUID                   string `csv:"SeriesInstanceUID"`
+	SourceSeriesInstanceUID             string `csv:"SourceSeriesInstanceUID" json:"source_series_instance_uid,omitempty"`
+	ObjectURI                           string `csv:"ObjectURI" json:"object_uri,omitempty"`
 	Collection                          string `csv:"Collection"`
 	Site                                string `csv:"Site"`
 	Modality                            string `csv:"Modality"`
