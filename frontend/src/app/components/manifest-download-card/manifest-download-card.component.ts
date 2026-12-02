@@ -191,7 +191,7 @@ export class ManifestDownloadCardComponent implements OnInit, OnChanges, OnDestr
 
   get showTransferSpinner(): boolean {
     if (this.isPaused || this.isTerminal) return false;
-    if (this.isFinalizing) return true;
+    if (this.isFinalizing || this.run?.idcPreparation) return true;
     return (this.run?.overview?.active ?? 0) > 0;
   }
 
@@ -204,6 +204,9 @@ export class ManifestDownloadCardComponent implements OnInit, OnChanges, OnDestr
   get transferStatusText(): string {
     if (this.isPaused || this.isTerminal) {
       return '';
+    }
+    if (this.run?.idcPreparation) {
+      return this.run.idcPreparation;
     }
     if (this.isFinalizing) {
       return 'Finalizing dataset references…';
@@ -336,7 +339,7 @@ export class ManifestDownloadCardComponent implements OnInit, OnChanges, OnDestr
 
   get statusLabel(): string {
     const status = this.run?.status;
-    if (status === 'initializing') return 'Initializing';
+    if (status === 'initializing' && !this.isPaused) return this.run?.idcPreparation ? 'Preparing metadata' : 'Initializing';
     if (status === 'cancelled') return 'Cancelled';
     if (status === 'error') return 'Error';
 

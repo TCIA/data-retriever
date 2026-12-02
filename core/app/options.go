@@ -64,8 +64,6 @@ type Options struct {
 	MetadataWorkers       int
 	Auth                  string
 	DirectoryMode         string
-	IDCParquetPath        string
-	PriorParquetPath      string
 	// HTTPVersion pins the download client's transport protocol: "1.1"
 	// (default) forces HTTP/1.1 even against servers that advertise HTTP/2;
 	// "2" lets the transport negotiate HTTP/2 via ALPN where the server

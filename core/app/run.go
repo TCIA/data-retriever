@@ -52,6 +52,13 @@ func (cb Callbacks) emitStdout(msg string) {
 	_, _ = fmt.Fprint(os.Stdout, msg)
 }
 
+func (cb Callbacks) reportIDCPreparation(message string) {
+	cb.emitEvent("idc-preparation", message)
+	if message != "" {
+		cb.emitStdout(message + "\n")
+	}
+}
+
 func (cb Callbacks) emitStderr(msg string) {
 	if cb.Stderr != nil {
 		cb.Stderr(msg)
@@ -487,8 +494,12 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 	// TCIA streaming/batch path. When both paths produce work, queue the
 	// s5cmd jobs first and stream the TCIA batches behind them so workers can
 	// start immediately on the s5cmd side while TCIA metadata is fetched.
+	var files []*FileInfo
 	if ext == ".tcia" {
-		s5Files, _, tciaUIDs := decodeS5cmd(options.Input, options.Output, s5cmdMap, callbacks, options)
+		s5Files, _, tciaUIDs, err := decodeS5cmd(ctx, client, options.Input, options.Output, s5cmdMap, callbacks, options)
+		if err != nil {
+			return nil, err
+		}
 		if len(s5Files) == 0 && len(tciaUIDs) == 0 {
 			// Nothing parsed as either IDC or bare-UID — try the lenient
 			// TCIA reader (handles edge-case manifests decodeS5cmd skipped).
@@ -508,8 +519,8 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 			seriesCount, fileChan := streamFilesFromSeriesIDs(ctx, s5Files, tciaUIDs, client, options, callbacks)
 			return runTCIAStreamingDownload(ctx, client, options, callbacks, seriesCount, fileChan)
 		}
-		// Pure IDC .tcia — fall through to the standard path; decodeInputFile
-		// will re-run decodeS5cmd against the already-built in-memory map.
+		files = s5Files
+		emitManifestMetadata(callbacks, options.Input, files)
 	}
 
 	// Spreadsheets with a SeriesInstanceUID column: classify each UID against
@@ -517,7 +528,7 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 	// through the TCIA path. When both paths produce work, queue s5cmd jobs
 	// first so workers can start while TCIA metadata is still being fetched.
 	if ext == ".csv" || ext == ".tsv" || ext == ".xlsx" {
-		s5Files, _, tciaUIDs, splitErr := decodeSpreadsheetSplit(options.Input, options.Output, s5cmdMap, callbacks, options)
+		s5Files, _, tciaUIDs, splitErr := decodeSpreadsheetSplit(ctx, client, options.Input, options.Output, s5cmdMap, callbacks, options)
 		if splitErr == nil {
 			metaDir := filepath.Join(options.Output, "metadata")
 			if mkErr := os.MkdirAll(metaDir, 0755); mkErr != nil {
@@ -544,9 +555,11 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 		// which handles raw spreadsheet rows (drs_uri, imageUrl, etc.).
 	}
 
-	files, _, err := decodeInputFile(ctx, options.Input, client, options, callbacks, s5cmdMap)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode input file: %w", err)
+	if ext != ".tcia" {
+		files, _, err = decodeInputFile(ctx, options.Input, client, options, callbacks, s5cmdMap)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode input file: %w", err)
+		}
 	}
 	defer options.references.observeFiles(files)
 	if err := WriteAllMetadataToCSV(files, filepath.Join(options.Output, "metadata", "metadata.csv")); err != nil {
@@ -1190,7 +1203,10 @@ func decodeInputFileInternal(ctx context.Context, filePath string, client *http.
 	ext := strings.ToLower(filepath.Ext(filePath))
 	switch ext {
 	case ".tcia":
-		s5Files, _, tciaUIDs := decodeS5cmd(filePath, options.Output, s5cmdMap, callbacks, options)
+		s5Files, _, tciaUIDs, err := decodeS5cmd(ctx, client, filePath, options.Output, s5cmdMap, callbacks, options)
+		if err != nil {
+			return nil, 0, err
+		}
 		if len(s5Files) == 0 && len(tciaUIDs) == 0 {
 			files := decodeTCIA(ctx, filePath, client, options, callbacks)
 			if emitManifest {
@@ -1204,14 +1220,17 @@ func decodeInputFileInternal(ctx context.Context, filePath string, client *http.
 		}
 		return files, 0, nil
 	case ".s5cmd":
-		s5Files, newJobs, tciaUIDs := decodeS5cmd(filePath, options.Output, s5cmdMap, callbacks, options)
+		s5Files, newJobs, tciaUIDs, err := decodeS5cmd(ctx, client, filePath, options.Output, s5cmdMap, callbacks, options)
+		if err != nil {
+			return nil, 0, err
+		}
 		files := combineWithTCIABatch(ctx, s5Files, tciaUIDs, client, options, callbacks)
 		if emitManifest {
 			emitManifestMetadata(callbacks, filePath, files)
 		}
 		return files, newJobs, nil
 	case ".csv", ".tsv", ".xlsx":
-		s5Files, _, tciaUIDs, splitErr := decodeSpreadsheetSplit(filePath, options.Output, s5cmdMap, callbacks, options)
+		s5Files, _, tciaUIDs, splitErr := decodeSpreadsheetSplit(ctx, client, filePath, options.Output, s5cmdMap, callbacks, options)
 		if splitErr == nil {
 			files := combineWithTCIABatch(ctx, s5Files, tciaUIDs, client, options, callbacks)
 			metadata := seriesManifestMetadata(filePath)
