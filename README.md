@@ -59,7 +59,7 @@ For spreadsheet manifests, DRS identifier columns can use `drs_uri`, `file_id`, 
 ### GUI
 
 1. Download and launch the app for your platform (see [Installation](#installation)).
-2. Click **+** to open the Manifest & Destination dialog.
+2. Drop a manifest file into the window, or click **+** to open the Manifest & Destination dialog.
 3. Select your manifest file and a download directory.
 4. Click **Fetch Files** — progress card will appear immediately.
 
@@ -107,7 +107,11 @@ See [Building from Source](#building-from-source).
 
 ### Adding a Download
 
-Click the **+** button in the header to open the Manifest & Destination dialog:
+Drop one manifest file anywhere in the application window to open the Manifest & Destination dialog with that file selected, or click the **+** button in the header to browse. Review the destination and any Croissant components, then click **Fetch Files** to start. To add multiple manifests, drop and start each one separately.
+
+Croissant component checklists appear from the local JSON immediately. Additional download details load from the TCIA snapshot REST API in the background. If the snapshot service is unavailable, TDR looks for exact download matches through the TCIA WordPress API. You can select components and start downloading while metadata loads. If metadata is unavailable, the checklist keeps the manifest information.
+
+In the dialog:
 
 - **Manifest file** — path to your `.tcia`, `.s5cmd`, `.csv`, `.tsv`, `.xlsx`, `.json`, or `.jsonld` file. You can also use 'Open With' to select the TCIA Data Retriever and open a manifest directly.
 - **Download directory** — where the downloaded files will be saved. The app pre-fills this with your system Downloads folder. Note - Mac version requires the Download Directory to be specified with the Browse Files icon.

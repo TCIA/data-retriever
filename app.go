@@ -386,6 +386,11 @@ func (b *App) OpenOutputDirectoryDialog(inputFile string) (string, error) {
 // InspectCroissantManifest returns the local document's logical download
 // components without fetching nested manifests or starting a transfer.
 func (b *App) InspectCroissantManifest(manifestPath string) (app.CroissantDownloadPlan, error) {
+	return app.InspectCroissantManifest(manifestPath)
+}
+
+// EnrichCroissantManifest supplements the already displayed local checklist.
+func (b *App) EnrichCroissantManifest(manifestPath string) (app.CroissantDownloadPlan, error) {
 	return app.InspectCroissantManifestWithMetadata(b.ctx, manifestPath)
 }
 

@@ -231,6 +231,8 @@
         </button>
       </div>
       <div class="advanced-settings-body">
+        <p class="croissant-review-help">Drop a manifest anywhere in this window, or browse for a file.</p>
+        <p *ngIf="manifestDropError" class="croissant-review-error" role="alert">{{ manifestDropError }}</p>
         <div class="file-input-row">
           <label class="file-label" for="manifest-file">Manifest file</label>
           <div class="file-input-group">
@@ -255,6 +257,10 @@
           <span class="croissant-review-spinner" aria-hidden="true"></span>
           <span>Reading Croissant download components…</span>
         </div>
+        <p *ngIf="croissantMetadataLoading" class="croissant-review-help" role="status">
+          Loading additional download details… You can select components and start now.
+        </p>
+        <p *ngIf="croissantMetadataMessage" class="croissant-review-help" role="status">{{ croissantMetadataMessage }}</p>
         <div *ngIf="croissantPlanError" class="croissant-review-error">{{ croissantPlanError }}</div>
         <div *ngIf="croissantPlan" class="croissant-review">
           <div class="croissant-review-heading">
@@ -370,7 +376,7 @@
           <div class="empty-state">
             <span class="material-icons-outlined">hourglass_empty</span>
             <p>No downloads queued.</p>
-            <small>Select a manifest and start a download to see progress.</small>
+            <small>Drop a manifest here, or click + to select one.</small>
             <button class="fetch-manifest-btn" style="margin-top: 12px;" (click)="openManifestModal()" title="Add a Manifest">
               <span class="material-icons">add</span>
             </button>

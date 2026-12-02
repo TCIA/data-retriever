@@ -11,6 +11,7 @@ import {
   RunCLIFetch,
   IsMac,
   InspectCroissantManifest,
+  EnrichCroissantManifest,
   GetPendingFileOpen,
   FrontendReady,
   ResolveAuth,
@@ -25,7 +26,7 @@ import { app, main } from '../../wailsjs/go/models';
 import { croissantSelectionSummary } from './models/croissant-review';
 import { DownloadStatusService } from './services/download-status.service';
 import { RunState, RunOptions } from './models/run-state.model';
-import { EventsOn, BrowserOpenURL, WindowSetBackgroundColour } from '../../wailsjs/runtime/runtime';
+import { EventsOn, BrowserOpenURL, WindowSetBackgroundColour, OnFileDrop, OnFileDropOff } from '../../wailsjs/runtime/runtime';
 
 @Component({
   selector: 'app-root',
@@ -39,6 +40,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   // ── Form state (shared across all runs) ──────────────────────────────────
   inputFilePath = '';
+  manifestDropError = '';
   outputDirPath = '';
   authFilePath = '';
   defaultDownloadDir = '';
@@ -50,7 +52,10 @@ export class AppComponent implements OnInit, OnDestroy {
   private lastAutoSetOutputPath = '';
   croissantPlan: app.CroissantDownloadPlan | null = null;
   croissantSelectedIDs = new Set<string>();
+  private croissantPlanRequestID = 0;
   croissantPlanLoading = false;
+  croissantMetadataLoading = false;
+  croissantMetadataMessage = '';
   croissantPlanError = '';
 
   // ── Advanced options ──────────────────────────────────────────────────────
@@ -121,6 +126,10 @@ export class AppComponent implements OnInit, OnDestroy {
       this.runs = runs;
     });
 
+    OnFileDrop((_x, _y, paths) => {
+      this.ngZone.run(() => this.onManifestDrop(paths));
+    }, false);
+
     EventsOn('file-opened', (filePath: string) => {
       this.ngZone.run(() => {
         this.inputFilePath = filePath;
@@ -190,6 +199,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    OnFileDropOff();
     this.runsSubscription?.unsubscribe();
     if (this.supportInfoCopyFeedbackTimer !== undefined) {
       clearTimeout(this.supportInfoCopyFeedbackTimer);
@@ -412,30 +422,47 @@ export class AppComponent implements OnInit, OnDestroy {
   // ── File / directory pickers ───────────────────────────────────────────────
 
   onSelectInputFile() {
-    OpenInputFileDialog()
+    return OpenInputFileDialog()
       .then((filePath: string) => {
         if (!filePath) return;
         this.ngZone.run(() => {
-          this.inputFilePath = filePath;
-          this.resetCroissantPlan();
-          const baseName = this.baseNameOf(filePath);
-          if (!this.isMac) {
-            if (!this.outputDirPath || this.outputDirPath === this.lastAutoSetOutputPath) {
-              this.outputDirPath = `${this.defaultDownloadDir}/${baseName}`;
-              this.lastAutoSetOutputPath = this.outputDirPath;
-            }
-          } else {
-            if (this.outputDirPath) {
-              const parts = this.outputDirPath.split('/');
-              parts[parts.length - 1] = baseName;
-              this.outputDirPath = parts.join('/');
-              this.lastAutoSetOutputPath = this.outputDirPath;
-            }
-          }
-          if (this.isCroissantManifest(filePath)) void this.loadCroissantPlan();
+          this.selectManifest(filePath);
         });
       })
       .catch(err => console.error('Error selecting input file:', err));
+  }
+
+  onManifestDrop(paths: string[]) {
+    if (!this.licenseAgreed || !paths.length) return;
+    if (paths.length !== 1) {
+      this.manifestDropError = 'Drop one manifest at a time. Add more manifests after starting each download.';
+    } else if (!/\.(tcia|s5cmd|csv|tsv|xlsx|json|jsonld)$/i.test(paths[0])) {
+      this.manifestDropError = 'Choose a supported manifest: .tcia, .s5cmd, .csv, .tsv, .xlsx, .json, or .jsonld.';
+    } else {
+      this.selectManifest(paths[0]);
+    }
+    this.openManifestModal();
+  }
+
+  private selectManifest(filePath: string) {
+    this.manifestDropError = '';
+    this.inputFilePath = filePath;
+    this.resetCroissantPlan();
+    const baseName = this.baseNameOf(filePath);
+    if (!this.isMac) {
+      if (!this.outputDirPath || this.outputDirPath === this.lastAutoSetOutputPath) {
+        this.outputDirPath = `${this.defaultDownloadDir}/${baseName}`;
+        this.lastAutoSetOutputPath = this.outputDirPath;
+      }
+    } else {
+      if (this.outputDirPath) {
+        const parts = this.outputDirPath.split('/');
+        parts[parts.length - 1] = baseName;
+        this.outputDirPath = parts.join('/');
+        this.lastAutoSetOutputPath = this.outputDirPath;
+      }
+    }
+    if (this.isCroissantManifest(filePath)) void this.loadCroissantPlan();
   }
 
   onSelectOutputDirectory() {
@@ -632,6 +659,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   async loadCroissantPlan() {
     this.resetCroissantPlan();
+    const requestID = this.croissantPlanRequestID;
     this.croissantPlanLoading = true;
     try {
       const plan = await InspectCroissantManifest(this.inputFilePath);
@@ -639,19 +667,64 @@ export class AppComponent implements OnInit, OnDestroy {
       // continuation must re-enter it explicitly or the view never
       // repaints between the loading state and this final one.
       this.ngZone.run(() => {
+        if (requestID !== this.croissantPlanRequestID) return;
         this.croissantPlan = plan;
         for (const item of plan.items ?? []) {
           if (item.supported && item.selectedByDefault) this.croissantSelectedIDs.add(item.id);
         }
       });
+      if (requestID === this.croissantPlanRequestID) {
+        void this.enrichCroissantPlan(this.inputFilePath, requestID);
+      }
     } catch (err) {
-      this.ngZone.run(() => { this.croissantPlanError = String(err); });
+      this.ngZone.run(() => {
+        if (requestID === this.croissantPlanRequestID) this.croissantPlanError = String(err);
+      });
     } finally {
-      this.ngZone.run(() => { this.croissantPlanLoading = false; });
+      this.ngZone.run(() => {
+        if (requestID === this.croissantPlanRequestID) this.croissantPlanLoading = false;
+      });
+    }
+  }
+
+  private async enrichCroissantPlan(filePath: string, requestID: number) {
+    this.croissantMetadataLoading = true;
+    try {
+      const enriched = await EnrichCroissantManifest(filePath);
+      this.ngZone.run(() => {
+        if (requestID !== this.croissantPlanRequestID || !this.croissantPlan) return;
+        const details = new Map(enriched.items.map(item => [item.id, item]));
+        // Preserve routing, component IDs and every user selection. Only
+        // presentation metadata may change after the local plan is visible.
+        for (const item of this.croissantPlan.items) {
+          const extra = details.get(item.id);
+          if (!extra) continue;
+          Object.assign(item, {
+            name: extra.name, dataCategories: extra.dataCategories,
+            dataTypes: extra.dataTypes, fileTypes: extra.fileTypes,
+            license: extra.license, licenseName: extra.licenseName,
+            dataSize: extra.dataSize, dataSizeBytes: extra.dataSizeBytes,
+            dataSizeKnown: extra.dataSizeKnown,
+          });
+        }
+      });
+    } catch {
+      this.ngZone.run(() => {
+        if (requestID === this.croissantPlanRequestID) {
+          this.croissantMetadataMessage = 'Additional details unavailable. Using information from the manifest.';
+        }
+      });
+    } finally {
+      this.ngZone.run(() => {
+        if (requestID === this.croissantPlanRequestID) this.croissantMetadataLoading = false;
+      });
     }
   }
 
   resetCroissantPlan() {
+    this.croissantPlanRequestID++;
+    this.croissantMetadataLoading = false;
+    this.croissantMetadataMessage = '';
     this.croissantPlan = null;
     this.croissantSelectedIDs = new Set<string>();
     this.croissantPlanLoading = false;
