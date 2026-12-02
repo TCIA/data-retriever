@@ -15,6 +15,10 @@ PLATFORMS = {
     "manylinux_2_17_x86_64", "win_amd64", "macosx_11_0_x86_64", "macosx_11_0_arm64",
 }
 
+DESKTOP_TAG = re.compile(
+    r"v?(?P<version>(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2})(?:-(?P<date>[1-9][0-9]{7}))?"
+)
+
 
 def tag_version(tag):
     if not re.fullmatch(r"python-v[0-9][0-9A-Za-z.]*", tag):
@@ -26,11 +30,23 @@ def tag_version(tag):
     return str(version)
 
 
-def resolve_tag(tag, repo=None):
-    version = tag_version(tag)
+def desktop_tag_version(tag):
+    match = DESKTOP_TAG.fullmatch(tag)
+    if not match:
+        raise ValueError("Expected a desktop tag like 1.23.1-20261119 or v1.23.1")
+    version = match["version"]
+    if match["date"]:
+        version += f".post{match['date']}"
+    return version
+
+
+def resolve_tag(tag, repo=None, *, expected_desktop_commit=""):
+    version = desktop_tag_version(tag) if expected_desktop_commit else tag_version(tag)
     commit = subprocess.check_output(
         ["git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"], text=True, cwd=repo
     ).strip()
+    if expected_desktop_commit and expected_desktop_commit != commit:
+        raise ValueError("The desktop release tag does not match the published release commit")
     subprocess.run(["git", "merge-base", "--is-ancestor", commit, "origin/main"], check=True, cwd=repo)
     # An old packaging-only commit cannot be released using this new contract.
     subprocess.run(["git", "cat-file", "-e", f"{commit}:scripts/python_release.py"], check=True, cwd=repo)
@@ -70,7 +86,9 @@ def check_wheels(directory, version, commit):
 
 if __name__ == "__main__":
     if sys.argv[1] == "resolve-tag":
-        version, commit = resolve_tag(os.environ["RELEASE_TAG"])
+        version, commit = resolve_tag(
+            os.environ["RELEASE_TAG"], expected_desktop_commit=os.environ.get("EXPECTED_RELEASE_COMMIT", "")
+        )
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             output.write(f"version={version}\ncommit={commit}\n")
         print(f"Release {version} from {commit}")
