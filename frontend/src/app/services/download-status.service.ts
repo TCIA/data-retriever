@@ -70,6 +70,7 @@ interface RunInternal {
   lastByteSampleValue?: number;
   bytesPerSecond?: number;
   errorMessage?: string;
+  idcPreparation?: string;
   runOptions: RunOptions;
 }
 
@@ -98,6 +99,9 @@ export class DownloadStatusService implements OnDestroy {
   private unsubscribeCliError?: () => void;
   private unsubscribeCliFinished?: () => void;
   private unsubscribeManifestLog?: () => void;
+  private unsubscribeIDCPreparation?: () => void;
+  private queuedPublish?: ReturnType<typeof setTimeout>;
+  private readonly queuedRuns = new Set<RunInternal>();
   private unsubscribeSeriesTotalKnown?: () => void;
 
   constructor(private ngZone: NgZone) {
@@ -109,16 +113,25 @@ export class DownloadStatusService implements OnDestroy {
     this.unsubscribeSeriesEvent = EventsOn(
       'download-series-event',
       (payload: SeriesDownloadEventPayload & { runId?: number | string }) => {
-        this.ngZone.run(() => {
+        const apply = () => {
           try {
             const run = this.resolveRun(payload.runId);
             if (!run) return;
             this.applySeriesEvent(run, payload);
-            this.publishRun(run);
+            if (payload.status === 'queued') {
+              this.scheduleQueuedPublish(run);
+            } else {
+              this.publishRun(run);
+            }
           } catch (err) {
             console.error('Failed to process download-series-event', err);
           }
-        });
+        };
+        if (payload.status === 'queued') {
+          this.ngZone.runOutsideAngular(apply);
+        } else {
+          this.ngZone.run(apply);
+        }
       }
     );
 
@@ -280,6 +293,15 @@ export class DownloadStatusService implements OnDestroy {
         });
       }
     );
+
+    this.unsubscribeIDCPreparation = EventsOn('idc-preparation', (runId: string, message: string) => {
+      this.ngZone.run(() => {
+        const run = this.resolveRun(runId);
+        if (!run) return;
+        run.idcPreparation = message || undefined;
+        this.publishRun(run);
+      });
+    });
 
     this.unsubscribeCliFinished = EventsOn(
       'cli-finished',
@@ -516,8 +538,27 @@ export class DownloadStatusService implements OnDestroy {
     if (run.logs.length > 200) run.logs.splice(0, run.logs.length - 200);
   }
 
+  private scheduleQueuedPublish(run: RunInternal): void {
+    // Large manifests can emit thousands of queued events before the first
+    // transfer. Publish their rows together so Angular stays responsive.
+    this.queuedRuns.add(run);
+    if (this.queuedPublish !== undefined) return;
+    this.queuedPublish = setTimeout(() => {
+      this.queuedPublish = undefined;
+      this.ngZone.run(() => {
+        for (const queuedRun of this.queuedRuns) this.updateRunStatus(queuedRun);
+        this.queuedRuns.clear();
+        this.publishAll();
+      });
+    }, 100);
+  }
+
   private publishRun(run: RunInternal): void {
+    this.updateRunStatus(run);
     this.publishAll();
+  }
+
+  private updateRunStatus(run: RunInternal): void {
     // Auto-expand logic per run
     const overview = this.buildOverview(run);
     if (overview.total > 0 && run.collapsed && !run.hasAutoExpanded) {
@@ -617,6 +658,7 @@ export class DownloadStatusService implements OnDestroy {
       bytesDownloaded: hasByteSample ? bytesDownloaded : undefined,
       bytesPerSecond: run.bytesPerSecond,
       errorMessage: run.errorMessage,
+      idcPreparation: run.idcPreparation,
       runOptions: run.runOptions,
     };
   }
@@ -957,6 +999,8 @@ export class DownloadStatusService implements OnDestroy {
   // ---------------------------------------------------------------------------
 
   private disposeEvents(): void {
+    clearTimeout(this.queuedPublish);
+    this.queuedRuns.clear();
     const unsubs = [
       this.unsubscribeSeriesEvent,
       this.unsubscribeManifestMetadata,
@@ -965,6 +1009,7 @@ export class DownloadStatusService implements OnDestroy {
       this.unsubscribeCliError,
       this.unsubscribeCliFinished,
       this.unsubscribeManifestLog,
+      this.unsubscribeIDCPreparation,
       this.unsubscribeSeriesTotalKnown,
     ];
     for (const fn of unsubs) {
@@ -973,7 +1018,7 @@ export class DownloadStatusService implements OnDestroy {
     const events = [
       'download-series-event', 'manifest-series-metadata',
       'manifest-paused', 'manifest-resumed', 'cli-error', 'cli-finished',
-      'manifest-log', 'series-total-known',
+      'manifest-log', 'series-total-known', 'idc-preparation',
     ];
     for (const ev of events) {
       try { EventsOff(ev); } catch { /* ignore */ }

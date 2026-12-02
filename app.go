@@ -559,8 +559,6 @@ func (b *App) runBatch(batch *DownloadBatch) {
 			return app.LoadSavedAuthFilePath()
 		}(),
 		DirectoryMode:       batch.DirectoryMode,
-		IDCParquetPath:      b.parquetPaths.IDCIndex,
-		PriorParquetPath:    b.parquetPaths.PriorVersions,
 		AuthGate:            gate,
 		LogSink:             newGuiLogSink(b.ctx, batch.ID),
 		Semaphore:           b.downloadSemaphore,
@@ -896,7 +894,6 @@ type App struct {
 	mu              sync.Mutex
 	batches         map[uint64]*DownloadBatch
 	pausedBatches   map[string]*DownloadBatch // keyed by manifest path for resume
-	parquetPaths    app.ParquetPaths
 	pendingFileOpen string
 	frontendReady   chan struct{}
 	authGates       sync.Map
@@ -1046,14 +1043,6 @@ func (a *App) FetchFiles() string {
 
 func (b *App) startup(ctx context.Context) {
 	b.ctx = ctx
-
-	paths, err := app.EnsureParquetsUpToDate()
-	if err != nil {
-		// Log but don't crash — app can still run, decodeS5cmd will error
-		// gracefully if the path is empty.
-		fmt.Fprintf(os.Stderr, "parquet init failed: %v\n", err)
-	}
-	b.parquetPaths = paths
 }
 
 func (b *App) shutdown(ctx context.Context) {

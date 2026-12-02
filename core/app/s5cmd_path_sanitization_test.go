@@ -46,8 +46,8 @@ func TestBuildS5cmdFileInfo_DescriptivePathIsSanitized(t *testing.T) {
 	if fi.S5cmdManifestPath == "" {
 		t.Fatal("expected S5cmdManifestPath to be set")
 	}
-	if _, err := os.Stat(fi.S5cmdManifestPath); err != nil {
-		t.Fatalf("expected output directory to exist, got: %v", err)
+	if _, err := os.Stat(fi.S5cmdManifestPath); !os.IsNotExist(err) {
+		t.Fatalf("expected directory creation to wait for the transfer worker, got: %v", err)
 	}
 
 	rel, err := filepath.Rel(outputDir, fi.S5cmdManifestPath)

@@ -1,232 +1,141 @@
 package app
 
 import (
-	"encoding/json"
+	"bufio"
+	"context"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
-const (
-	parquetAppName = "net.cancerimagingarchive.tciadataretriever"
+const idcIndexURL = "https://storage.googleapis.com/idc-index-data-artifacts/current/release_artifacts/"
 
-	// Both files are published as assets on each idc-index-data GitHub
-	// Release; freshness is checked via the latest release tag.
-	githubLatestReleaseAPI = "https://api.github.com/repos/ImagingDataCommons/idc-index-data/releases/latest"
-
-	idcParquetFileName = "idc_index.parquet"
-	idcMetaFileName    = "idc_index.parquet.meta.json"
-	idcDownloadURLFmt  = "https://github.com/ImagingDataCommons/idc-index-data/releases/download/%s/idc_index.parquet"
-
-	priorParquetFileName = "prior_versions_index.parquet"
-	priorMetaFileName    = "prior_versions_index.parquet.meta.json"
-	priorDownloadURLFmt  = "https://github.com/ImagingDataCommons/idc-index-data/releases/download/%s/prior_versions_index.parquet"
-)
-
-// parquetMeta is persisted alongside each parquet file so we can do
-// cheap freshness checks on subsequent launches without re-downloading.
-type parquetMeta struct {
-	GitHubTag    string    `json:"github_tag,omitempty"`
-	DownloadedAt time.Time `json:"downloaded_at"`
-}
-
-// ParquetPaths holds the local paths to both cached parquet files.
-// An empty string means no cache is available — the caller should
-// fall back to the embedded file.
-type ParquetPaths struct {
-	IDCIndex      string // empty → use embedded idc_index.parquet
-	PriorVersions string // empty → use embedded prior_versions_index.parquet
-}
-
-// parquetCacheDir returns ~/Library/Caches/TCIA Data Retriever.
-// Under Mac App Store sandboxing this is automatically redirected to
-// ~/Library/Containers/<bundle-id>/Data/Library/Caches/TCIA Data Retriever.
-func parquetCacheDir() (string, error) {
-	base, err := os.UserCacheDir() // ~/Library/Caches on macOS
-	if err != nil {
-		return "", fmt.Errorf("could not locate user cache dir: %w", err)
-	}
-	dir := filepath.Join(base, parquetAppName)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return "", fmt.Errorf("could not create parquet cache dir: %w", err)
-	}
-	return dir, nil
-}
-
-// EnsureParquetsUpToDate checks and updates both parquet files.
-// Priority for each file:
-//  1. Download fresh file if cache is missing or outdated
-//  2. Use cache if still current
-//  3. Return empty string if no cache and server unreachable (caller uses embedded fallback)
-//
-// Never returns an error for network failures — those degrade silently to
-// the embedded fallback. Only returns an error for local filesystem problems.
-func EnsureParquetsUpToDate() (ParquetPaths, error) {
-	cacheDir, err := parquetCacheDir()
-	if err != nil {
-		// Can't even determine cache dir — return empty paths so both
-		// files fall back to embedded.
-		log.Printf("[parquet] WARN: could not determine cache dir (%v); using embedded files", err)
-		return ParquetPaths{}, nil
-	}
-
-	// Both files ship as assets on the same idc-index-data release, so
-	// resolve the latest tag once and reuse it for both downloads.
-	latestTag, tagErr := fetchLatestGitHubTag(githubLatestReleaseAPI)
-
-	idcPath := ensureGitHubParquet(cacheDir, idcParquetFileName, idcMetaFileName, idcDownloadURLFmt, latestTag, tagErr)
-	priorPath := ensureGitHubParquet(cacheDir, priorParquetFileName, priorMetaFileName, priorDownloadURLFmt, latestTag, tagErr)
-
-	return ParquetPaths{
-		IDCIndex:      idcPath,
-		PriorVersions: priorPath,
-	}, nil
-}
-
-// ── GitHub release parquet (idc_index / prior_versions_index) ───────────────
-
-// ensureGitHubParquet returns the local cached path for a parquet asset
-// published on the latest idc-index-data GitHub release, or "" to signal
-// embedded fallback. latestTag/tagErr come from a single shared call to
-// fetchLatestGitHubTag so both assets agree on the same release.
-func ensureGitHubParquet(cacheDir, fileName, metaFileName, downloadURLFmt, latestTag string, tagErr error) string {
-	parquetPath := filepath.Join(cacheDir, fileName)
-	metaPath := filepath.Join(cacheDir, metaFileName)
-
-	savedMeta := loadMeta(metaPath)
-
-	if tagErr != nil {
-		// Network unavailable.
-		if fileExists(parquetPath) {
-			log.Printf("[parquet] could not reach GitHub; using cached %s", fileName)
-			return parquetPath
+// Keep the validator and the Parquet bytes in one file so an interruption or
+// concurrent run cannot associate an old index with a new validator.
+func openIDCIndex(ctx context.Context, client *http.Client, url, path, label string, report func(string)) (*os.File, *io.SectionReader, error) {
+	cached, err := os.Open(path)
+	var cachedData *io.SectionReader
+	var etag string
+	if err == nil {
+		defer func() {
+			if cached != nil {
+				_ = cached.Close()
+			}
+		}()
+		header, readErr := bufio.NewReader(cached).ReadSlice('\n')
+		if stat, statErr := cached.Stat(); readErr == nil && statErr == nil && stat.Size() > int64(len(header)) {
+			cachedData = io.NewSectionReader(cached, int64(len(header)), stat.Size()-int64(len(header)))
+			if validParquetEnvelope(cachedData) {
+				etag = strings.TrimSpace(string(header))
+			}
 		}
-		// No cache either — signal fallback to embedded.
-		return ""
 	}
 
-	// Cache is current — no download needed.
-	if savedMeta != nil && fileExists(parquetPath) && savedMeta.GitHubTag == latestTag {
-		log.Printf("[parquet] %s up to date (tag %s)", fileName, latestTag)
-		return parquetPath
-	}
-
-	// Cache is stale or absent — download.
-	downloadURL := fmt.Sprintf(downloadURLFmt, latestTag)
-	log.Printf("[parquet] downloading %s (tag %s)", fileName, latestTag)
-	if err := downloadFile(downloadURL, parquetPath); err != nil {
-		if fileExists(parquetPath) {
-			log.Printf("[parquet] WARN: download failed (%v); using stale cached %s", err, fileName)
-			return parquetPath
-		}
-		// Download failed, no cache — signal fallback to embedded.
-		log.Printf("[parquet] WARN: download failed and no cache for %s; using embedded file", fileName)
-		return ""
-	}
-
-	saveMeta(metaPath, &parquetMeta{
-		GitHubTag:    latestTag,
-		DownloadedAt: time.Now(),
-	})
-	log.Printf("[parquet] %s cached at %s", fileName, parquetPath)
-	return parquetPath
-}
-
-// ── GitHub API ────────────────────────────────────────────────────────────────
-
-func fetchLatestGitHubTag(apiURL string) (string, error) {
-	client := &http.Client{Timeout: 15 * time.Second}
-	req, err := http.NewRequest(http.MethodGet, apiURL, nil)
+	report(fmt.Sprintf("Checking IDC %s index…", label))
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return "", err
+		return nil, nil, err
 	}
-	req.Header.Set("User-Agent", "TCIA-Data-Retriever")
-	req.Header.Set("Accept", "application/vnd.github+json")
-
+	req.Header.Set("Cache-Control", "no-cache")
+	if etag != "" {
+		req.Header.Set("If-None-Match", etag)
+	}
+	headerTimer := time.AfterFunc(15*time.Second, cancel)
 	resp, err := client.Do(req)
+	if !headerTimer.Stop() && err != nil {
+		return nil, nil, fmt.Errorf("IDC did not respond within 15 seconds")
+	}
 	if err != nil {
-		return "", err
+		return nil, nil, err
 	}
 	defer resp.Body.Close()
-
+	if resp.StatusCode == http.StatusNotModified && etag != "" {
+		f := cached
+		cached = nil
+		return f, cachedData, nil
+	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("GitHub API returned %s", resp.Status)
+		return nil, nil, fmt.Errorf("IDC returned %s", resp.Status)
 	}
 
-	var release struct {
-		TagName string `json:"tag_name"`
+	// Close the old handle before replacement, including on Windows.
+	if cached != nil {
+		_ = cached.Close()
+		cached = nil
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
-		return "", fmt.Errorf("could not decode GitHub release response: %w", err)
+	f, err := os.CreateTemp(filepath.Dir(path), ".idc-index-*")
+	if err != nil {
+		return nil, nil, err
 	}
-	if release.TagName == "" {
-		return "", fmt.Errorf("GitHub release response had empty tag_name")
+	tempPath := f.Name()
+	defer os.Remove(tempPath)
+	defer func() {
+		if f != nil {
+			_ = f.Close()
+		}
+	}()
+
+	headerSize, err := fmt.Fprintln(f, resp.Header.Get("ETag"))
+	if err != nil {
+		return nil, nil, err
 	}
-	return release.TagName, nil
+	report(fmt.Sprintf("Downloading IDC %s index…", label))
+	lastReport := time.Now()
+	progress := newProgressReader(resp.Body, resp.ContentLength, func(_ float64, received, total int64) {
+		if time.Since(lastReport) < 500*time.Millisecond && received != total {
+			return
+		}
+		lastReport = time.Now()
+		if total > 0 {
+			report(fmt.Sprintf("Downloading IDC %s index · %.1f / %.1f MB", label, float64(received)/1e6, float64(total)/1e6))
+		} else {
+			report(fmt.Sprintf("Downloading IDC %s index · %.1f MB", label, float64(received)/1e6))
+		}
+	})
+	n, err := io.Copy(f, progress)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !validParquetEnvelope(io.NewSectionReader(f, int64(headerSize), n)) {
+		return nil, nil, fmt.Errorf("IDC index download is incomplete or invalid")
+	}
+	if err := f.Close(); err != nil {
+		return nil, nil, err
+	}
+	if err := os.Rename(tempPath, path); err != nil {
+		return nil, nil, err
+	}
+	// Another process may replace the file between rename and open. Read the
+	// offset from the file actually opened rather than from our response.
+	f, err = os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	header, err := bufio.NewReader(f).ReadSlice('\n')
+	if err != nil {
+		return nil, nil, err
+	}
+	stat, err := f.Stat()
+	if err != nil {
+		return nil, nil, err
+	}
+	result := f
+	f = nil
+	return result, io.NewSectionReader(result, int64(len(header)), stat.Size()-int64(len(header))), nil
 }
 
-// ── Shared helpers ────────────────────────────────────────────────────────────
-
-func downloadFile(url, destPath string) error {
-	client := &http.Client{Timeout: 5 * time.Minute}
-	resp, err := client.Get(url)
-	if err != nil {
-		return err
+func validParquetEnvelope(data *io.SectionReader) bool {
+	if data.Size() < 12 {
+		return false
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("GET %s returned %s", url, resp.Status)
-	}
-
-	tmpPath := destPath + ".tmp"
-	f, err := os.Create(tmpPath)
-	if err != nil {
-		return fmt.Errorf("could not create temp file: %w", err)
-	}
-
-	if _, err := io.Copy(f, resp.Body); err != nil {
-		f.Close()
-		os.Remove(tmpPath)
-		return fmt.Errorf("error writing parquet data: %w", err)
-	}
-	f.Close()
-
-	if err := os.Rename(tmpPath, destPath); err != nil {
-		os.Remove(tmpPath)
-		return fmt.Errorf("could not move parquet file into place: %w", err)
-	}
-	return nil
-}
-
-func loadMeta(path string) *parquetMeta {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var m parquetMeta
-	if err := json.Unmarshal(data, &m); err != nil {
-		return nil
-	}
-	return &m
-}
-
-func saveMeta(path string, m *parquetMeta) {
-	data, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		log.Printf("[parquet] WARN: could not marshal metadata: %v", err)
-		return
-	}
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		log.Printf("[parquet] WARN: could not save metadata to %s: %v", path, err)
-	}
-}
-
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
+	var header, footer [4]byte
+	_, headerErr := data.ReadAt(header[:], 0)
+	_, footerErr := data.ReadAt(footer[:], data.Size()-4)
+	return headerErr == nil && footerErr == nil && string(header[:]) == "PAR1" && footer == header
 }

@@ -53,10 +53,11 @@ acceptance, report validation, missing/modified binary detection and cancellatio
 fallback. The workflow uploads wheels and SHA256SUMS as review artifacts. It
 has read-only repository permissions and no PyPI publishing step or token.
 
-The existing embedded IDC parquet files contribute roughly 76 MiB to each
-executable. The artifact checker enforces a 95,000,000-byte compressed wheel
-budget. If growth exceeds it, review metadata packaging explicitly; do not
-silently replace bundled data with runtime downloads.
+IDC metadata is fetched from IDC's public Google Cloud Storage bucket when a
+manifest requires series lookup. TDR checks the current and historical indexes
+before using its local cache. The first such run fetches roughly 79 MB of
+metadata as of December 2026. TDR reports byte counts while downloading an index
+and row counts while matching the manifest.
 
 ## Noninteractive contract
 
@@ -64,8 +65,9 @@ silently replace bundled data with runtime downloads.
 uses the shared manifest/download options. Stdin is never read for prompts.
 `--prompt` is rejected; controlled downloads use `--auth /path/to/key.json`.
 `--help`, `--version`, and `--croissant-list` perform no transfer. The headless
-entry point does not check for application updates or refresh parquet metadata;
-it uses the bundled metadata fallback. Install a newer wheel to update it.
+entry point skips application update checks. A manifest that needs IDC series
+lookup requires access to `storage.googleapis.com` for cache revalidation. If
+revalidation fails, the command reports a transfer error.
 
 Exit codes: 0 success/help/version; 1 transfer or report failure; 2 invalid
 arguments or missing policy acceptance; 130 cancellation. Partial item failures
