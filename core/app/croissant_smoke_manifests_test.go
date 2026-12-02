@@ -27,6 +27,15 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 	if err != nil || len(paths) != len(cases) {
 		t.Fatalf("all runnable Croissant documents must have a bounded expansion test: %v (%d files)", err, len(paths))
 	}
+	var indexedUIDs []string
+	for _, name := range []string{"4d-lung.csv", "dbt.csv", "cmb-aml-idc.csv"} {
+		uids, err := getSeriesInstanceUIDsFromSpreadsheet(filepath.Join(root, "records", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		indexedUIDs = append(indexedUIDs, uids...)
+	}
+	index := mockIDCIndex(t, indexedUIDs)
 	for name, count := range cases {
 		t.Run(name, func(t *testing.T) {
 			doc, err := readCroissantDocument(filepath.Join(root, name))
@@ -49,6 +58,9 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 				}
 			}
 			client := &http.Client{Transport: croissantRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if response, ok := mockIDCIndexResponse(req, index); ok {
+					return response, nil
+				}
 				body, ok := inventories[req.URL.String()]
 				if !ok {
 					return nil, fmt.Errorf("unexpected live or unbounded request: %s", req.URL)
@@ -59,7 +71,7 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(output, "metadata"), 0755); err != nil {
 				t.Fatal(err)
 			}
-			files, err := decodeCroissant(context.Background(), filepath.Join(root, name), client, &Options{Output: output}, Callbacks{}, map[string]string{})
+			files, err := decodeCroissant(context.Background(), filepath.Join(root, name), client, &Options{Output: output, idcIndexCacheDir: t.TempDir()}, Callbacks{}, map[string]string{})
 			if err != nil {
 				t.Fatal(err)
 			}

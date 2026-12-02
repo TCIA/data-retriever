@@ -343,7 +343,7 @@ func loadS5cmdSeriesMapFromCSVs(outputDir string) (map[string]string, error) {
 
 // loadParquetMetadata resolves the manifest against the current and historical
 // indexes in their existing order. It retains only rows needed by this run.
-func loadParquetMetadata(ctx context.Context, client *http.Client, callbacks Callbacks, requestedUIDs, requestedURIs map[string]struct{}) (map[string]*SeriesMetadata, map[string]string, error) {
+func loadParquetMetadata(ctx context.Context, client *http.Client, callbacks Callbacks, requestedUIDs, requestedURIs map[string]struct{}, options *Options) (map[string]*SeriesMetadata, map[string]string, error) {
 	seriesMeta := make(map[string]*SeriesMetadata)
 	nbiaLookup := make(map[string]string)
 	if len(requestedUIDs)+len(requestedURIs) == 0 {
@@ -352,11 +352,14 @@ func loadParquetMetadata(ctx context.Context, client *http.Client, callbacks Cal
 
 	report := callbacks.reportIDCPreparation
 	report("Preparing IDC series metadata…")
-	base, err := os.UserCacheDir()
-	if err != nil {
-		return nil, nil, fmt.Errorf("locate IDC index cache: %w", err)
+	dir := options.idcIndexCacheDir
+	if dir == "" {
+		base, err := os.UserCacheDir()
+		if err != nil {
+			return nil, nil, fmt.Errorf("locate IDC index cache: %w", err)
+		}
+		dir = filepath.Join(base, "net.cancerimagingarchive.tciadataretriever", "idc-gcs")
 	}
-	dir := filepath.Join(base, "net.cancerimagingarchive.tciadataretriever", "idc-gcs")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, nil, fmt.Errorf("create IDC index cache: %w", err)
 	}
@@ -509,7 +512,7 @@ func decodeS5cmd(ctx context.Context, client *http.Client, filePath string, outp
 	if len(entries) > 0 {
 		defer callbacks.reportIDCPreparation("")
 	}
-	seriesMeta, nbiaLookup, err := loadParquetMetadata(ctx, client, callbacks, requestedUIDs, requestedURIs)
+	seriesMeta, nbiaLookup, err := loadParquetMetadata(ctx, client, callbacks, requestedUIDs, requestedURIs, options)
 	if err != nil {
 		return nil, 0, nil, err
 	}
@@ -581,7 +584,7 @@ func decodeSpreadsheetSplit(ctx context.Context, client *http.Client, filePath s
 	if len(requestedUIDs) > 0 {
 		defer callbacks.reportIDCPreparation("")
 	}
-	seriesMeta, nbiaLookup, err := loadParquetMetadata(ctx, client, callbacks, requestedUIDs, nil)
+	seriesMeta, nbiaLookup, err := loadParquetMetadata(ctx, client, callbacks, requestedUIDs, nil, options)
 	if err != nil {
 		return nil, 0, nil, err
 	}

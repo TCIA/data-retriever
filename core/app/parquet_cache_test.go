@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -8,6 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/apache/arrow/go/v14/arrow"
+	"github.com/apache/arrow/go/v14/arrow/array"
+	"github.com/apache/arrow/go/v14/arrow/memory"
+	"github.com/apache/arrow/go/v14/parquet/pqarrow"
 )
 
 type indexTransport func(*http.Request) (*http.Response, error)
@@ -69,5 +75,47 @@ func TestIDCIndexRevalidatesReplacesAndRejectsUnavailableMetadata(t *testing.T) 
 	entries, err := os.ReadDir(filepath.Dir(path))
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("expected only the cache to remain after refreshes, got %v, err=%v", entries, err)
+	}
+}
+
+// A small Parquet payload keeps manifest-routing tests independent of GCS and
+// the caller's IDC cache, while exercising the real on-demand index reader.
+func mockIDCIndex(t *testing.T, uids []string) []byte {
+	t.Helper()
+	schema := arrow.NewSchema([]arrow.Field{
+		{Name: "SeriesInstanceUID", Type: arrow.BinaryTypes.String},
+		{Name: "series_aws_url", Type: arrow.BinaryTypes.String},
+	}, nil)
+	builder := array.NewRecordBuilder(memory.DefaultAllocator, schema)
+	defer builder.Release()
+	for _, uid := range uids {
+		builder.Field(0).(*array.StringBuilder).Append(uid)
+		builder.Field(1).(*array.StringBuilder).Append("s3://idc-test/" + uid + "/*")
+	}
+	record := builder.NewRecord()
+	defer record.Release()
+	var data bytes.Buffer
+	writer, err := pqarrow.NewFileWriter(schema, &data, nil, pqarrow.DefaultWriterProps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Write(record); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return data.Bytes()
+}
+
+func mockIDCIndexResponse(req *http.Request, data []byte) (*http.Response, bool) {
+	switch req.URL.String() {
+	case idcIndexURL + "idc_index.parquet", idcIndexURL + "prior_versions_index.parquet":
+		return &http.Response{
+			StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(data)),
+			Header: make(http.Header), ContentLength: int64(len(data)), Request: req,
+		}, true
+	default:
+		return nil, false
 	}
 }
