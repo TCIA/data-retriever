@@ -353,11 +353,15 @@ filename or replace a failed exact match with a collection-name guess.
 
 When only a dataset short title is available, including provider metadata that
 identifies a collection but lacks a DOI, the compact snapshot dataset endpoint
-can resolve one unique dataset identity. The reference pipeline does not fetch
-WordPress catalogs. Signed URLs, credentials and query strings are not forwarded
-to the file resolver. DOI formatting failures and missing resolver metadata are
-reported without failing successful file transfers. Cancellation skips remote
-lookup. Successful DOI formatting is cached for five minutes within the process.
+can resolve one unique dataset identity. If the snapshot service is unavailable,
+TDR tries the TCIA WordPress API for an exact dataset identity. For pending
+files with a dataset hint, WordPress can also confirm an exact published
+download URL. WordPress generally lists manifests and packages, so individual
+DRS objects and PathDB URLs may remain unresolved during an outage. Signed
+URLs, credentials and query strings are not forwarded to the file resolver.
+TDR reports unavailable citations or resolver metadata alongside the transfer
+results. Cancellation skips remote lookup. Successful DOI formatting is cached
+for five minutes within the process.
 
 The [reference smoke manifests](test-manifests/reference-smoke/README.md) provide
 one DOI-free entry per source (IDC, NBIA, CTDC, General Commons and PathDB),

@@ -236,7 +236,7 @@ func TestReferenceSourceDisplaySlashUsesCanonicalSnapshotName(t *testing.T) {
 	}))
 	defer srv.Close()
 	entry := &datasetReference{Name: "ACRIN-HNSCC-FDG-PET/CT", Selection: []string{"Referenced; source-image downloads excluded"}}
-	err := resolveReferenceIdentities(context.Background(), srv.Client(), srv.URL+"/v2/files/resolve-dois", []*datasetReference{entry})
+	_, err := resolveReferenceIdentities(context.Background(), srv.Client(), srv.URL+"/v2/files/resolve-dois", "", []*datasetReference{entry}, false)
 	if err != nil || entry.DOI != "10.7937/k9/tcia.2016.jqejzzng" || entry.Name != "ACRIN-HNSCC-FDG-PET-CT" || entry.IdentityResolution != "Matched snapshot dataset identity" {
 		t.Fatalf("unresolved display-name identity: %+v; %v", entry, err)
 	}
