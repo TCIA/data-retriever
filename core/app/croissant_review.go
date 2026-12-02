@@ -99,7 +99,7 @@ func croissantUnsupportedReason(row croissantDownloadRow) string {
 		}
 		if row.RetrievalKey != "" {
 			switch normalize(row.RetrievalKey) {
-			case "seriesinstanceuid", "seriesuid", "imageurl", "wsiimageurl", "drsuri":
+			case "seriesinstanceuid", "seriesuid", "imageurl", "wsiimageurl", "drsuri", "contenturl":
 			default:
 				return "Inventory only; download data from the dataset page"
 			}
