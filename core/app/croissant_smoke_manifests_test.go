@@ -33,6 +33,7 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			inventories := make(map[string][]byte)
 			for _, object := range croissantFileObjects(doc) {
 				body, err := os.ReadFile(filepath.Join(root, "records", croissantString(object["name"])))
 				if err != nil {
@@ -42,18 +43,15 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 				if err != nil || len(rows) < 2 || len(rows) > 3 {
 					t.Fatalf("inventory must have 1–2 data rows: %v", err)
 				}
+				inventories[croissantString(object["contentUrl"])] = body
 				if croissantString(object["sha256"]) != fmt.Sprintf("%x", sha256.Sum256(body)) || croissantString(object["contentSize"]) != fmt.Sprintf("%d B", len(body)) {
 					t.Fatal("bounded inventory hash or byte size is stale")
 				}
 			}
 			client := &http.Client{Transport: croissantRoundTripFunc(func(req *http.Request) (*http.Response, error) {
-				const prefix = "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/"
-				if !strings.HasPrefix(req.URL.String(), prefix) {
+				body, ok := inventories[req.URL.String()]
+				if !ok {
 					return nil, fmt.Errorf("unexpected live or unbounded request: %s", req.URL)
-				}
-				body, err := os.ReadFile(filepath.Join(root, "records", filepath.Base(req.URL.Path)))
-				if err != nil {
-					return nil, err
 				}
 				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(string(body))), Header: http.Header{"Content-Type": []string{"text/csv"}}, Request: req}, nil
 			})}

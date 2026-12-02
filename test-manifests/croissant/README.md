@@ -13,7 +13,7 @@ These runnable derivatives replace the full-dataset Croissant benchmark copies. 
 
 The SAROS multi-gigabyte NIfTI ZIP is omitted: selecting archive-member rows cannot limit the bytes in the enclosing ZIP. Full-cohort nested manifests, optional source downloads, Aspera packages and extra clinical workbooks are omitted too. Their original parsing/selection behavior remains covered by internal regression fixtures. HNSCC is a controlled-route smoke example; the CMB-AML example covers mixed public/controlled access.
 
-`records/` contains all bounded inventories and the SAROS table. Croissant FileObjects point to these files at immutable Data Retriever commit `09828f916cf868c357968aa2bbf4cf36727178ce`, so they can run from a local JSON-LD document without a local HTTP server. SHA-256, byte size and row-count metadata describe the bounded files, not the original full inventories. `record-provenance.json` records each source and selection.
+`records/` contains all bounded inventories and the SAROS table. Croissant FileObjects point to these files at immutable Data Retriever commit URLs, so they can run from a local JSON-LD document without a local HTTP server. SHA-256, byte size and row-count metadata describe the bounded files, not the original full inventories. `record-provenance.json` records each source and selection.
 
 From the repository root:
 
