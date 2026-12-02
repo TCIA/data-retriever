@@ -489,8 +489,8 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 	ext := strings.ToLower(filepath.Ext(options.Input))
 
 	// For .tcia manifests, run a single pass that classifies each line: IDC
-	// s5cmd lines and bare UIDs resolvable via the parquet index produce
-	// pre-built FileInfos; bare UIDs not in the parquet are routed through the
+	// s5cmd lines and bare UIDs resolvable via the scoped IDC lookup produce
+	// pre-built FileInfos; bare UIDs not in the IDC lookup are routed through the
 	// TCIA streaming/batch path. When both paths produce work, queue the
 	// s5cmd jobs first and stream the TCIA batches behind them so workers can
 	// start immediately on the s5cmd side while TCIA metadata is fetched.
@@ -524,7 +524,7 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 	}
 
 	// Spreadsheets with a SeriesInstanceUID column: classify each UID against
-	// the parquet index. IDC-known UIDs become s5cmd jobs; the rest stream
+	// the scoped IDC lookup. IDC-known UIDs become s5cmd jobs; the rest stream
 	// through the TCIA path. When both paths produce work, queue s5cmd jobs
 	// first so workers can start while TCIA metadata is still being fetched.
 	if ext == ".csv" || ext == ".tsv" || ext == ".xlsx" {
@@ -541,7 +541,7 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 
 			// Partial pre-check: TCIA-side sizes aren't known until metadata
 			// streams in, so this only catches shortfalls already evident
-			// from the s5cmd portion (sizes from the parquet index).
+			// from the s5cmd portion (sizes from the scoped IDC lookup).
 			if spaceErr := checkDiskSpace(options.Output, s5Files); spaceErr != nil {
 				return nil, spaceErr
 			}
