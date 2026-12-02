@@ -1,14 +1,19 @@
 name: Publish Python release
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Merged immutable tag, e.g. python-v1.0.0rc1'
+        description: 'Merged Python tag, or the published desktop tag when retrying'
         required: true
         type: string
+      release_commit:
+        description: 'Original release commit SHA (required only for a desktop tag)'
+        type: string
       target:
-        description: 'Package index (production requires the pypi environment approval)'
+        description: 'Package index'
         required: true
         default: testpypi
         type: choice
@@ -18,17 +23,37 @@ permissions:
   contents: read
 
 concurrency:
-  group: python-release-${{ inputs.tag }}
+  group: python-release-${{ inputs.tag || github.run_id }}
   cancel-in-progress: false
 
 jobs:
+  dispatch-desktop:
+    if: >-
+      github.event_name == 'release' &&
+      github.repository == 'TCIA/data-retriever' &&
+      !github.event.release.prerelease &&
+      !startsWith(github.event.release.tag_name, 'python-v')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the production wheel workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          gh workflow run python-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f "tag=$RELEASE_TAG" -f "release_commit=$RELEASE_COMMIT" -f target=pypi
+
   prepare:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.release.outputs.version }}
       commit: ${{ steps.release.outputs.commit }}
     steps:
-      - name: Require manual dispatch from main in the TCIA repository
+      - name: Require dispatch from main in the TCIA repository
         env:
           RELEASE_REPOSITORY: ${{ github.repository }}
           RELEASE_REF: ${{ github.ref }}
@@ -47,7 +72,18 @@ jobs:
         id: release
         env:
           RELEASE_TAG: ${{ inputs.tag }}
-        run: python scripts/python_release.py resolve-tag
+          EXPECTED_RELEASE_COMMIT: ${{ inputs.release_commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/python_release.py resolve-tag
+          if [[ -n "$EXPECTED_RELEASE_COMMIT" ]]; then
+            stable_release=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json isDraft,isPrerelease --jq '(.isDraft or .isPrerelease) | not')
+            if [[ "$stable_release" != true ]]; then
+              echo 'The desktop tag must belong to a published stable release.' >&2
+              exit 1
+            fi
+          fi
 
   build:
     needs: prepare
