@@ -24,7 +24,7 @@ type snapshotReviewEntry struct {
 	created time.Time
 }
 
-func inspectCroissantSnapshot(ctx context.Context, path, base string, client *http.Client) (CroissantDownloadPlan, error) {
+func inspectCroissantSnapshot(ctx context.Context, path, base, wpBase string, client *http.Client) (CroissantDownloadPlan, error) {
 	doc, err := readCroissantDocument(path)
 	if err != nil {
 		return CroissantDownloadPlan{}, err
@@ -34,13 +34,29 @@ func inspectCroissantSnapshot(ctx context.Context, path, base string, client *ht
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
+	snapshotCtx, cancelSnapshot := context.WithTimeout(ctx, 10*time.Second)
+	defer cancelSnapshot()
+	var fallbackCtx context.Context
 	var records []map[string]interface{}
-	for _, name := range croissantSnapshotNames(doc) {
-		downloads, err := snapshotReviewDownloads(ctx, client, base, name)
+	for _, scope := range croissantSnapshotNames(doc) {
+		if fallbackCtx == nil {
+			requestCtx, cancel := context.WithTimeout(snapshotCtx, 3*time.Second)
+			downloads, err := snapshotReviewDownloads(requestCtx, client, base, scope.name)
+			cancel()
+			if err == nil {
+				records = append(records, downloads...)
+				continue
+			}
+			var cancelFallback context.CancelFunc
+			fallbackCtx, cancelFallback = context.WithTimeout(ctx, 8*time.Second)
+			defer cancelFallback()
+		}
+		downloads, err := croissantWordPressDownloads(fallbackCtx, client, wpBase, scope)
 		if err != nil {
-			return plan, err
+			if len(records) == 0 {
+				return plan, err
+			}
+			break
 		}
 		records = append(records, downloads...)
 	}
@@ -52,7 +68,7 @@ func inspectCroissantSnapshot(ctx context.Context, path, base string, client *ht
 				if row.DownloadID == metadataText(record, "id") {
 					matches = append(matches, record)
 				}
-			} else if canonicalCroissantURL(row.DownloadURL) == canonicalCroissantURL(metadataText(record, "download_url")) {
+			} else if row.DownloadURL != "" && canonicalCroissantURL(row.DownloadURL) == canonicalCroissantURL(metadataText(record, "download_url")) {
 				matches = append(matches, record)
 			}
 		}
@@ -68,24 +84,25 @@ func inspectCroissantSnapshot(ctx context.Context, path, base string, client *ht
 	return enriched, nil
 }
 
-func croissantSnapshotNames(doc map[string]interface{}) []string {
-	var names []string
+type croissantReviewScope struct {
+	name, slug, kind string
+}
+
+func croissantSnapshotNames(doc map[string]interface{}) []croissantReviewScope {
+	var names []croissantReviewScope
 	seen := make(map[string]bool)
 	add := func(object map[string]interface{}) {
-		name := ""
-		u, err := url.Parse(metadataText(object, "url"))
-		if err == nil && (u.Hostname() == "www.cancerimagingarchive.net" || u.Hostname() == "cancerimagingarchive.net") {
-			parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+		scope := croissantReviewScope{name: metadataText(object, "alternateName")}
+		page, err := url.Parse(safeMetadataURL(metadataText(object, "url")))
+		if err == nil && page.Port() == "" && (page.Hostname() == "www.cancerimagingarchive.net" || page.Hostname() == "cancerimagingarchive.net") {
+			parts := strings.Split(strings.Trim(page.Path, "/"), "/")
 			if len(parts) == 2 && (parts[0] == "collection" || parts[0] == "analysis-result") {
-				name = parts[1]
+				scope = croissantReviewScope{name: parts[1], slug: parts[1], kind: parts[0]}
 			}
 		}
-		if name == "" {
-			name = metadataText(object, "alternateName")
-		}
-		if name != "" && !strings.ContainsAny(name, "/\\?#") && !seen[strings.ToLower(name)] {
-			seen[strings.ToLower(name)] = true
-			names = append(names, name)
+		if scope.name != "" && !strings.ContainsAny(scope.name, "/\\?#") && !seen[strings.ToLower(scope.name)] {
+			seen[strings.ToLower(scope.name)] = true
+			names = append(names, scope)
 		}
 	}
 	add(doc)
