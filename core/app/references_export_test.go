@@ -21,6 +21,7 @@ func TestReferencesLookupFailureIsVisibleWithoutFailingRun(t *testing.T) {
 	defer srv.Close()
 	root := t.TempDir()
 	run := newCitationRun(&Options{Input: "failed-catalog.csv", DOIResolverURL: srv.URL + "/v2/files/resolve-dois"}, srv.Client())
+	run.wordPressBase = srv.URL
 	run.add("Study", "", "", "", "Selected", "one", "")
 	run.recordEvent(SeriesEvent{SeriesInstanceUID: "one", Status: seriesStatusSucceeded})
 	if err := run.write(context.Background(), root, nil); err != nil {
@@ -38,7 +39,7 @@ func TestReferencesLookupFailureIsVisibleWithoutFailingRun(t *testing.T) {
 	if err := json.Unmarshal(body, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.RunOutcome != "Completed" || len(report.Warnings) != 1 || report.Datasets[0].TransferResults[seriesStatusSucceeded] != 1 {
+	if report.RunOutcome != "Completed" || len(report.Warnings) != 2 || !strings.Contains(report.Warnings[1], "WordPress dataset identity lookup unavailable") || report.Datasets[0].TransferResults[seriesStatusSucceeded] != 1 {
 		t.Fatalf("missing warning or changed transfer: %s", body)
 	}
 	text, _ := os.ReadFile(filepath.Join(referenceDirectory(root, run.input), "references.txt"))

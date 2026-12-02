@@ -158,7 +158,9 @@ func (r *citationRun) resolvePendingFiles(ctx context.Context) error {
 			Results     []referenceResolverResult `json:"results"`
 			Fingerprint string                    `json:"release_fingerprint"`
 		}
-		_, err := resolverJSON(ctx, r.client, http.MethodPost, r.resolverURL, map[string]interface{}{"locators": locators}, &response)
+		requestCtx, cancel := context.WithTimeout(ctx, snapshotRequestTimeout)
+		_, err := resolverJSON(requestCtx, r.client, http.MethodPost, r.resolverURL, map[string]interface{}{"locators": locators}, &response)
+		cancel()
 		if err != nil {
 			lookupErr = err
 			break
@@ -200,15 +202,8 @@ func (r *citationRun) resolvePendingFiles(ctx context.Context) error {
 				if name == "" {
 					name = item.Name
 				}
-				entry := r.addReference(name, match.DOI, match.Page, item.Citation, "Selected", "", "")
-				entry.Name = name
-				entry.IdentityResolution = "Exact file-locator match"
-				entry.ResolverFingerprint = response.Fingerprint
-				for uid := range item.UIDs {
-					entry.series[uid] = true
-				}
-				delete(r.entries, "locator:"+key)
-				delete(r.pending, key)
+				match.Name = name
+				r.applyFileReferenceMatch(key, item, match, "Exact file-locator match", response.Fingerprint)
 			} else {
 				r.unresolvedFileEntry(key, item, "File locator "+result.Status)
 				if result.Status == "unavailable" {
@@ -230,6 +225,55 @@ func (r *citationRun) resolvePendingFiles(ctx context.Context) error {
 	return lookupErr
 }
 
+func (r *citationRun) applyFileReferenceMatch(key string, item *pendingReference, match referenceResolverMatch, resolution, fingerprint string) {
+	entry := r.addReference(match.Name, match.DOI, match.Page, item.Citation, "Selected", "", "")
+	if entry.IdentityResolution == "" || fingerprint != "" {
+		entry.Name = match.Name
+		entry.IdentityResolution = resolution
+		entry.ResolverFingerprint = fingerprint
+	}
+	for uid := range item.UIDs {
+		entry.series[uid] = true
+	}
+	delete(r.entries, "locator:"+key)
+	delete(r.pending, key)
+}
+
+// WordPress exposes dataset-level download URLs. A dataset hint scopes the
+// lookup; the exact published URL still has to match the original locator.
+func (r *citationRun) resolvePendingWordPressFiles(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, wordPressFallbackTimeout)
+	defer cancel()
+	cache := make(map[string]wordPressDataset)
+	for key, item := range r.pending {
+		entry := r.entries["locator:"+key]
+		if item.Locator.Kind != "image_url" || (item.Page == "" && item.Name == "") ||
+			(entry.IdentityResolution != "File DOI lookup unavailable" && entry.IdentityResolution != "File locator unavailable") {
+			continue
+		}
+		cacheKey := item.Page + "|" + item.Name
+		match, ok := cache[cacheKey]
+		if !ok {
+			var err error
+			match, err = lookupWordPressDataset(ctx, r.client, r.wordPressBase, item.Name, item.Page)
+			if err != nil {
+				return err
+			}
+			cache[cacheKey] = match
+		}
+		matches := 0
+		for _, link := range match.downloadURLs {
+			if link == item.Locator.Value {
+				matches++
+			}
+		}
+		if match.DOI != "" && matches == 1 {
+			r.applyFileReferenceMatch(key, item, match.referenceResolverMatch, "Exact WordPress download URL match", "")
+		}
+	}
+	return nil
+}
+
 func (r *citationRun) unresolvedFileEntry(key string, item *pendingReference, status string) {
 	name := item.Name
 	if name == "" {
@@ -241,8 +285,9 @@ func (r *citationRun) unresolvedFileEntry(key string, item *pendingReference, st
 
 // Names from a manifest can use the existing compact dataset endpoint. A failed
 // exact file match never falls back to a name guess.
-func resolveReferenceIdentities(ctx context.Context, client *http.Client, endpoint string, entries []*datasetReference) error {
+func resolveReferenceIdentities(ctx context.Context, client *http.Client, endpoint, wpBase string, entries []*datasetReference, snapshotUnavailable bool) (bool, error) {
 	base := strings.TrimSuffix(strings.TrimRight(endpoint, "/"), "/files/resolve-dois")
+	var fallbackCtx context.Context
 	for _, entry := range entries {
 		if entry.DOI != "" || entry.fromFileLocator || entry.Name == "Unidentified dataset(s)" {
 			continue
@@ -255,27 +300,45 @@ func resolveReferenceIdentities(ctx context.Context, client *http.Client, endpoi
 		// through the server's single-segment dataset route. This is a narrow
 		// separator normalization followed by an exact, unique dataset lookup.
 		shortTitle := strings.ReplaceAll(entry.Name, "/", "-")
-		status, err := resolverJSON(ctx, client, http.MethodGet, base+"/datasets/"+url.PathEscape(shortTitle), nil, &response)
-		if status == http.StatusNotFound {
-			entry.IdentityResolution = "No unique snapshot dataset match"
-			continue
+		if !snapshotUnavailable {
+			requestCtx, cancel := context.WithTimeout(ctx, snapshotRequestTimeout)
+			status, err := resolverJSON(requestCtx, client, http.MethodGet, base+"/datasets/"+url.PathEscape(shortTitle), nil, &response)
+			cancel()
+			if status == http.StatusNotFound || (err == nil && response.Datasets != nil && len(response.Datasets) != 1) {
+				entry.IdentityResolution = "No unique snapshot dataset match"
+				continue
+			}
+			if err == nil && len(response.Datasets) == 1 && normalizeDatasetDOI(response.Datasets[0].DOI) != "" {
+				applyReferenceIdentity(entry, response.Datasets[0], "Matched snapshot dataset identity")
+				continue
+			}
+			snapshotUnavailable = true
 		}
+		if fallbackCtx == nil {
+			var cancel context.CancelFunc
+			fallbackCtx, cancel = context.WithTimeout(ctx, wordPressFallbackTimeout)
+			defer cancel()
+		}
+		match, err := lookupWordPressDataset(fallbackCtx, client, wpBase, entry.Name, entry.URL)
 		if err != nil {
-			return err
+			return true, err
 		}
-		if len(response.Datasets) != 1 || normalizeDatasetDOI(response.Datasets[0].DOI) == "" {
-			entry.IdentityResolution = "No unique snapshot dataset match"
+		if match.DOI == "" {
+			entry.IdentityResolution = "No unique WordPress dataset match"
 			continue
 		}
-		match := response.Datasets[0]
-		entry.DOI = normalizeDatasetDOI(match.DOI)
-		if match.Name != "" {
-			entry.Name = match.Name
-		}
-		if page := safeMetadataURL(match.Page); page != "" {
-			entry.URL = page
-		}
-		entry.IdentityResolution = "Matched snapshot dataset identity"
+		applyReferenceIdentity(entry, match.referenceResolverMatch, "Matched WordPress dataset identity")
 	}
-	return nil
+	return fallbackCtx != nil, nil
+}
+
+func applyReferenceIdentity(entry *datasetReference, match referenceResolverMatch, resolution string) {
+	entry.DOI = normalizeDatasetDOI(match.DOI)
+	if match.Name != "" {
+		entry.Name = match.Name
+	}
+	if page := safeMetadataURL(match.Page); page != "" {
+		entry.URL = page
+	}
+	entry.IdentityResolution = resolution
 }
