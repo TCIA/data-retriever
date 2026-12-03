@@ -123,6 +123,11 @@ func TestIDCHistoricalLookupsPreserveExactRevision(t *testing.T) {
 	if old.S5cmdManifestPath != current.S5cmdManifestPath+"--"+revision {
 		t.Fatalf("expected distinct revision paths, got %q and %q", old.S5cmdManifestPath, current.S5cmdManifestPath)
 	}
+	options.DirectoryMode = "descriptive"
+	descriptive, _, _ := buildS5cmdFileInfo(oldURI, got, dest, nil, options)
+	if descriptive.S5cmdManifestPath != old.S5cmdManifestPath {
+		t.Fatalf("historical metadata should use UIDs when descriptive fields are absent, got %q", descriptive.S5cmdManifestPath)
+	}
 }
 
 func TestIDCHistoricalRevisionWithNoStorageObjectsFails(t *testing.T) {

@@ -138,7 +138,8 @@ func buildS5cmdFileInfo(originalURI string, seriesMeta map[string]*SeriesMetadat
 	fi.AnalysisResultID = meta.AnalysisResultID
 
 	var finalDirPath string
-	if options.DirectoryMode == "descriptive" {
+	// The history index carries UIDs but omits dates and descriptions.
+	if options.DirectoryMode == "descriptive" && !meta.historical {
 		collection, patientID, studySegment, seriesSegment := descriptiveOutputSegments(
 			fi.Collection,
 			fi.PatientID,
