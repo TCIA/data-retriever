@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/csv"
@@ -9,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -33,15 +33,41 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			objects := croissantFileObjects(doc)
+			recordSets := croissantSlice(doc["recordSet"])
+			if len(recordSets) != len(objects) {
+				t.Fatal("expected one catalog download record per FileObject")
+			}
+			for _, raw := range recordSets {
+				recordSet := croissantMap(raw)
+				id := croissantString(recordSet["@id"])
+				rows := croissantSlice(recordSet["data"])
+				if len(rows) != 1 || len(croissantRecordSetFileObjectIDs(recordSet)) != 0 {
+					t.Fatalf("%s must describe a download with one inline record and no CSV field mappings", id)
+				}
+				row := croissantMap(rows[0])
+				object := objects[croissantString(row[id+"/file_object_id"])]
+				if object == nil || row[id+"/download_url"] != object["contentUrl"] {
+					t.Fatalf("%s must refer to its bounded FileObject", id)
+				}
+			}
 			inventories := make(map[string][]byte)
-			for _, object := range croissantFileObjects(doc) {
-				body, err := os.ReadFile(filepath.Join(root, "records", croissantString(object["name"])))
+			for _, object := range objects {
+				name := croissantString(object["name"])
+				body, err := os.ReadFile(filepath.Join(root, "records", name))
 				if err != nil {
 					t.Fatal(err)
 				}
-				rows, err := csv.NewReader(strings.NewReader(string(body))).ReadAll()
-				if err != nil || len(rows) < 2 || len(rows) > 3 {
-					t.Fatalf("inventory must have 1–2 data rows: %v", err)
+				if filepath.Ext(name) == ".tcia" {
+					series, err := parseLegacyTCIASeriesIDs(bytes.NewReader(body))
+					if err != nil || len(series) != 1 {
+						t.Fatalf("%s must contain one series: %v", name, err)
+					}
+				} else {
+					rows, err := csv.NewReader(bytes.NewReader(body)).ReadAll()
+					if err != nil || len(rows) < 2 || len(rows) > 3 {
+						t.Fatalf("%s must have 1–2 data rows: %v", name, err)
+					}
 				}
 				inventories[croissantString(object["contentUrl"])] = body
 				if croissantString(object["sha256"]) != fmt.Sprintf("%x", sha256.Sum256(body)) || croissantString(object["contentSize"]) != fmt.Sprintf("%d B", len(body)) {
@@ -53,7 +79,7 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 				if !ok {
 					return nil, fmt.Errorf("unexpected live or unbounded request: %s", req.URL)
 				}
-				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(string(body))), Header: http.Header{"Content-Type": []string{"text/csv"}}, Request: req}, nil
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(body)), Request: req}, nil
 			})}
 			output := t.TempDir()
 			if err := os.MkdirAll(filepath.Join(output, "metadata"), 0755); err != nil {

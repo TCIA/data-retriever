@@ -2,6 +2,8 @@
 
 These runnable derivatives replace the full-dataset Croissant benchmark copies. Full published documents remain in `core/app/testdata` for offline parser tests; the original SAROS benchmark document is also retained there for its exact selection assertions. Dataset identifiers, licenses and citations identify the original datasets; these examples are explicitly incomplete inventories.
 
+The JSON-LD follows the [TCIA access-summary catalog](https://github.com/kirbyju/tcia-croissant-odrl/tree/main/catalog). Each RecordSet contains one inline download record and points to its FileObject. Public series use abbreviated `.tcia` manifests. Controlled and PathDB routes use small nested CSV manifests. The SAROS CSV is a direct table download. For PathDB coverage, the smoke test uses two image URLs from the same collection because the catalog download is an Aspera package.
+
 | Manifest | Bounded payload selection | Access |
 | --- | --- | --- |
 | `4d-lung.open-manifest.croissant.jsonld` | First public DICOM series (about 26 MB source estimate) | Public |
@@ -13,7 +15,7 @@ These runnable derivatives replace the full-dataset Croissant benchmark copies. 
 
 The SAROS multi-gigabyte NIfTI ZIP is omitted: selecting archive-member rows cannot limit the bytes in the enclosing ZIP. Full-cohort nested manifests, optional source downloads, Aspera packages and extra clinical workbooks are omitted too. Their original parsing/selection behavior remains covered by internal regression fixtures. HNSCC is a controlled-route smoke example; the CMB-AML example covers mixed public/controlled access.
 
-`records/` contains all bounded inventories and the SAROS table. Croissant FileObjects point to these files at immutable Data Retriever commit URLs, so they can run from a local JSON-LD document without a local HTTP server. SHA-256, byte size and row-count metadata describe the bounded files, not the original full inventories. `record-provenance.json` records each source and selection.
+`records/` contains the bounded manifests and the SAROS table. Croissant FileObjects point to these files at immutable Data Retriever commit URLs, so they can run from a local JSON-LD document without a local HTTP server. SHA-256, byte size and entry counts describe the bounded files. `record-provenance.json` records each source and selection.
 
 From the repository root:
 
