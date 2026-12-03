@@ -53,21 +53,12 @@ acceptance, report validation, missing/modified binary detection and cancellatio
 fallback. The workflow uploads wheels and SHA256SUMS as review artifacts. It
 has read-only repository permissions and no PyPI publishing step or token.
 
-TDR resolves only the IDC UIDs or S3 locators in a manifest. Set
-`TDR_IDC_LOOKUP_URL` to the full opt-in TCIA deployment endpoint
-`https://<deployment>/v2/idc/resolve-series` (CLI alternative:
-`--idc-lookup-url`). If that endpoint is absent or unavailable,
-TDR uses batches of up to 50 selectors for TCIA and queries IDC REST for
-exactly the unresolved selectors in the current
-index. A busy endpoint asks the user to retry so a burst is not forwarded to
-IDC REST. Healthy empty, ambiguous, denied and withdrawn responses do not trigger
-fallback. An opted-in deployment can also resolve authorized historical
-locators. IDC REST fallback searches the current index only so a withdrawn
-current record cannot be recovered from history. Confirm synchronization of
-emergency corrections between the GCS objects and IDC REST before treating the
-fallback as a withdrawal guarantee. The desktop app reads the same environment
-variable when launched with it. Payloads are retrieved directly from their
-storage locations.
+TDR uses public IDC REST directly to resolve the series UIDs or IDC S3 locators
+in the manifest. Queries are bounded and match the current public IDC index.
+TDR checks for complete, unique responses and obtains payloads directly from
+storage. Legacy UID manifests still use NBIA for series IDC does not match.
+Historical-only IDC locators require an updated manifest that points to
+current public data.
 
 ## Noninteractive contract
 
@@ -75,8 +66,8 @@ storage locations.
 uses the shared manifest/download options. Stdin is never read for prompts.
 `--prompt` is rejected; controlled downloads use `--auth /path/to/key.json`.
 `--help`, `--version`, and `--croissant-list` perform no transfer. The headless
-entry point skips application update checks. A manifest that needs IDC series lookup requires access to the configured
-TCIA endpoint or public IDC REST. If both paths fail, TDR reports a transfer error.
+entry point skips application update checks. A manifest that needs IDC series lookup requires access to the
+public IDC REST endpoint. If it is unavailable, TDR reports a transfer error.
 
 Exit codes: 0 success/help/version; 1 transfer or report failure; 2 invalid
 arguments or missing policy acceptance; 130 cancellation. Partial item failures

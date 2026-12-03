@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"reflect"
 	"regexp"
 	"sort"
@@ -49,25 +47,17 @@ type SeriesMetadata struct {
 
 const (
 	idcPublicSQLURL  = "https://api.imaging.datacommons.cancer.gov/v3/sql"
-	idcTCIABatchSize = 50
 	idcRESTBatchSize = 200
 )
 
 var (
-	idcUIDPattern             = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)+$`)
-	idcBucketPattern          = regexp.MustCompile(`^idc-open-data(?:-[a-z0-9-]+)?$`)
-	errIDCResolverUnavailable = errors.New("IDC resolver unavailable")
+	idcUIDPattern    = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)+$`)
+	idcBucketPattern = regexp.MustCompile(`^idc-open-data(?:-[a-z0-9-]+)?$`)
 )
 
 type idcSelector struct {
-	Kind  string `json:"kind"`
-	Value string `json:"value"`
-}
-
-type idcLookupResult struct {
-	idcSelector
-	Status   string          `json:"status"`
-	Metadata *SeriesMetadata `json:"metadata"`
+	Kind  string
+	Value string
 }
 
 func validIDCStorageURL(value string) bool {
@@ -75,21 +65,6 @@ func validIDCStorageURL(value string) bool {
 	return err == nil && u.Scheme == "s3" && idcBucketPattern.MatchString(u.Hostname()) && u.Port() == "" &&
 		u.User == nil && u.Path != "" && u.Path != "/" && u.RawQuery == "" && !u.ForceQuery &&
 		!strings.ContainsAny(value, "# \t\r\n")
-}
-
-func validIDCLookupEndpoint(value string) bool {
-	u, err := url.Parse(value)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
-		return false
-	}
-	switch u.Scheme {
-	case "https":
-		return true
-	case "http":
-		return u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
-	default:
-		return false
-	}
 }
 
 func loadIDCMetadata(ctx context.Context, client *http.Client, callbacks Callbacks, uids, uris map[string]struct{}, options *Options) (_ map[string]*SeriesMetadata, _ map[string]string, lookupErr error) {
@@ -119,13 +94,6 @@ func loadIDCMetadata(ctx context.Context, client *http.Client, callbacks Callbac
 		a, b := selectors[i], selectors[j]
 		return a.Kind < b.Kind || a.Kind == b.Kind && a.Value < b.Value
 	})
-	primaryURL := strings.TrimSpace(options.IDCLookupURL)
-	if primaryURL == "" {
-		primaryURL = strings.TrimSpace(os.Getenv("TDR_IDC_LOOKUP_URL"))
-	}
-	if primaryURL != "" && !validIDCLookupEndpoint(primaryURL) {
-		return nil, nil, fmt.Errorf("TCIA IDC lookup requires HTTPS or a loopback test endpoint")
-	}
 	sqlURL := options.idcRESTURL
 	if sqlURL == "" {
 		sqlURL = idcPublicSQLURL
@@ -134,106 +102,19 @@ func loadIDCMetadata(ctx context.Context, client *http.Client, callbacks Callbac
 		client = http.DefaultClient
 	}
 	callbacks.reportIDCPreparation("Resolving IDC series metadata…")
-	generation := ""
-	for offset := 0; offset < len(selectors); {
-		size := idcRESTBatchSize
-		if primaryURL != "" {
-			size = idcTCIABatchSize
-		}
-		end := min(offset+size, len(selectors))
-		batch := selectors[offset:end]
-		fallback := batch
-		if primaryURL != "" {
-			results, current, err := queryTCIAIDC(ctx, client, primaryURL, batch)
-			switch {
-			case errors.Is(err, errIDCResolverUnavailable):
-				primaryURL = ""
-			case err != nil:
-				return nil, nil, err
-			default:
-				if generation != "" && current != generation {
-					return nil, nil, fmt.Errorf("IDC lookup generation changed during manifest preparation; retry")
-				}
-				generation = current
-				fallback = nil
-				for _, result := range results {
-					if result.Status == "unavailable" {
-						fallback = append(fallback, result.idcSelector)
-						continue
-					}
-					if err := recordIDCResult(result, metadata, byUID); err != nil {
-						return nil, nil, err
-					}
-				}
-			}
-		}
-		if len(fallback) != 0 {
-			callbacks.reportIDCPreparation("Resolving requested series through IDC REST…")
-			results, err := queryIDCScopedREST(ctx, client, sqlURL, fallback)
-			if err != nil {
-				return nil, nil, err
-			}
-			for _, result := range results {
-				if err := recordIDCResult(result, metadata, byUID); err != nil {
-					return nil, nil, err
-				}
-			}
+	for offset := 0; offset < len(selectors); offset += idcRESTBatchSize {
+		end := min(offset+idcRESTBatchSize, len(selectors))
+		if err := queryIDCScopedREST(ctx, client, sqlURL, selectors[offset:end], metadata, byUID); err != nil {
+			return nil, nil, err
 		}
 		callbacks.reportIDCPreparation(fmt.Sprintf("Resolved IDC metadata · %d / %d selectors checked", end, len(selectors)))
-		offset = end
 	}
 	return metadata, byUID, nil
 }
 
-func recordIDCResult(result idcLookupResult, metadata map[string]*SeriesMetadata, byUID map[string]string) error {
-	switch result.Status {
-	case "matched":
-		row := result.Metadata
-		if row == nil || len(row.SeriesInstanceUID) > 64 || !idcUIDPattern.MatchString(row.SeriesInstanceUID) ||
-			!validIDCStorageURL(row.SeriesAWSURL) ||
-			(result.Kind == "uid" && result.Value != row.SeriesInstanceUID) ||
-			(result.Kind == "s3_uri" && result.Value != row.SeriesAWSURL) {
-			return fmt.Errorf("IDC lookup returned inconsistent series metadata")
-		}
-		metadata[row.SeriesAWSURL] = row
-		// A locator match must not decide the answer for an explicitly requested UID.
-		if result.Kind == "uid" {
-			byUID[row.SeriesInstanceUID] = row.SeriesAWSURL
-		}
-	case "unmatched":
-		return nil
-	case "withdrawn", "denied":
-		return fmt.Errorf("IDC lookup blocked a withdrawn or denied series; verify the manifest")
-	case "ambiguous":
-		return fmt.Errorf("IDC lookup found an ambiguous series; use an exact storage locator")
-	default:
-		return fmt.Errorf("IDC lookup returned an invalid result status")
-	}
-	return nil
-}
-
-func queryTCIAIDC(ctx context.Context, client *http.Client, endpoint string, inputs []idcSelector) ([]idcLookupResult, string, error) {
-	var response struct {
-		Generation string            `json:"generation"`
-		Results    []idcLookupResult `json:"results"`
-	}
-	if err := postIDCJSON(ctx, client, endpoint, map[string]any{"selectors": inputs}, &response, 3*time.Second); err != nil {
-		return nil, "", err
-	}
-	if response.Generation == "" || len(response.Results) != len(inputs) {
-		return nil, "", fmt.Errorf("TCIA IDC lookup returned incomplete results")
-	}
-	for i, item := range response.Results {
-		if item.idcSelector != inputs[i] {
-			return nil, "", fmt.Errorf("TCIA IDC lookup returned out-of-order or mismatched results")
-		}
-	}
-	return response.Results, response.Generation, nil
-}
-
-func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint string, inputs []idcSelector) ([]idcLookupResult, error) {
-	// A fallback to historical rows could resurrect an entry withdrawn from the
-	// current index. Only the deployment lookup can authorize historical rows.
+func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint string, inputs []idcSelector, metadata map[string]*SeriesMetadata, byUID map[string]string) error {
+	// Resolve current public IDC series only. A history match cannot establish
+	// that a missing current series is still eligible for transfer.
 	var conditions []string
 	var params []string
 	for _, key := range []struct{ kind, column string }{{"uid", "SeriesInstanceUID"}, {"s3_uri", "series_aws_url"}} {
@@ -264,37 +145,43 @@ func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint strin
 		Truncated *bool             `json:"truncated"`
 	}
 	if err := postIDCJSON(ctx, client, endpoint, request, &response, 15*time.Second); err != nil {
-		return nil, fmt.Errorf("scoped IDC REST lookup failed: %w", err)
+		return fmt.Errorf("scoped IDC REST lookup failed: %w", err)
 	}
 	if response.Rows == nil || response.Truncated == nil || *response.Truncated || response.RowCount != len(response.Rows) {
-		return nil, fmt.Errorf("IDC REST returned incomplete series results")
+		return fmt.Errorf("IDC REST returned incomplete series results")
 	}
-	results := make([]idcLookupResult, len(inputs))
-	index := make(map[idcSelector]int, len(inputs))
-	for i, input := range inputs {
-		index[input] = i
-		results[i] = idcLookupResult{idcSelector: input, Status: "unmatched"}
+	requested := make(map[idcSelector]bool, len(inputs))
+	for _, input := range inputs {
+		requested[input] = true
 	}
+	seen := make(map[idcSelector]bool, len(inputs))
 	for _, row := range response.Rows {
-		if row == nil {
-			return nil, fmt.Errorf("IDC REST returned a null series")
+		if row == nil || len(row.SeriesInstanceUID) > 64 || !idcUIDPattern.MatchString(row.SeriesInstanceUID) ||
+			!validIDCStorageURL(row.SeriesAWSURL) {
+			return fmt.Errorf("IDC REST returned inconsistent series metadata")
 		}
-		matched := false
-		for _, key := range []idcSelector{{"uid", row.SeriesInstanceUID}, {"s3_uri", row.SeriesAWSURL}} {
-			if i, ok := index[key]; ok {
-				matched = true
-				if results[i].Status == "unmatched" {
-					results[i].Metadata, results[i].Status = row, "matched"
-				} else {
-					results[i].Metadata, results[i].Status = nil, "ambiguous"
+		uid := idcSelector{"uid", row.SeriesInstanceUID}
+		locator := idcSelector{"s3_uri", row.SeriesAWSURL}
+		if !requested[uid] && !requested[locator] {
+			return fmt.Errorf("IDC REST returned a series outside the requested selectors")
+		}
+		for _, key := range []idcSelector{uid, locator} {
+			if requested[key] {
+				if seen[key] {
+					return fmt.Errorf("IDC REST found an ambiguous series; use an exact storage locator")
 				}
+				seen[key] = true
 			}
 		}
-		if !matched {
-			return nil, fmt.Errorf("IDC REST returned a series outside the requested selectors")
+		if previous := metadata[row.SeriesAWSURL]; previous != nil && *previous != *row {
+			return fmt.Errorf("IDC REST returned conflicting metadata for the same series locator")
+		}
+		metadata[row.SeriesAWSURL] = row
+		if requested[uid] {
+			byUID[row.SeriesInstanceUID] = row.SeriesAWSURL
 		}
 	}
-	return results, nil
+	return nil
 }
 
 func postIDCJSON(ctx context.Context, client *http.Client, endpoint string, request, response any, timeout time.Duration) error {
@@ -317,14 +204,11 @@ func postIDCJSON(ctx context.Context, client *http.Client, endpoint string, requ
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return errIDCResolverUnavailable
+		return fmt.Errorf("IDC REST is unavailable; retry this manifest")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return fmt.Errorf("IDC lookup is busy; retry this manifest shortly")
-	}
-	if resp.StatusCode == http.StatusNotFound || resp.StatusCode >= 500 {
-		return errIDCResolverUnavailable
 	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("IDC lookup failed (HTTP %d)", resp.StatusCode)
