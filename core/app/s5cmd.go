@@ -136,6 +136,10 @@ func buildS5cmdFileInfo(originalURI string, seriesMeta map[string]*SeriesMetadat
 	fi.CRDCSeriesUUID = meta.CRDCSeriesUUID
 	fi.SourceDOI = meta.SourceDOI
 	fi.AnalysisResultID = meta.AnalysisResultID
+	if meta.historical {
+		// This DOI identifies the dataset selected by the historical locator.
+		fi.DatasetDOI = normalizeDatasetDOI(meta.SourceDOI)
+	}
 
 	var finalDirPath string
 	// The history index carries UIDs but omits dates and descriptions.

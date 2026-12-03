@@ -85,6 +85,8 @@ func TestIDCHistoricalLookupsPreserveExactRevision(t *testing.T) {
 		currentURI   = "s3://idc-open-data/current/*"
 		withdrawnURI = "s3://idc-open-data/withdrawn/*"
 		missingUID   = "1.2.4"
+		analysisID   = "retained_annotations"
+		analysisDOI  = "10.1234/retained"
 	)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
@@ -99,7 +101,12 @@ func TestIDCHistoricalLookupsPreserveExactRevision(t *testing.T) {
 			if !slices.Equal(request.Params, []string{oldURI, withdrawnURI}) {
 				t.Errorf("unexpected history selection: %v", request.Params)
 			}
-			row = SeriesMetadata{SeriesInstanceUID: uid, SeriesAWSURL: oldURI, CRDCSeriesUUID: revision}
+			if !strings.Contains(request.SQL, "c.Modality = h.Modality") ||
+				!strings.Contains(request.SQL, "HAVING COUNT(DISTINCT (c.source_DOI, c.analysis_result_id)) = 1") {
+				t.Errorf("historical citations must come from an unambiguous matching series: %s", request.SQL)
+			}
+			row = SeriesMetadata{SeriesInstanceUID: uid, SeriesAWSURL: oldURI, CRDCSeriesUUID: revision,
+				SourceDOI: analysisDOI, AnalysisResultID: analysisID}
 		} else if !strings.Contains(request.SQL, `FROM "index" WHERE`) {
 			t.Errorf("unexpected SQL: %s", request.SQL)
 		}
@@ -122,6 +129,11 @@ func TestIDCHistoricalLookupsPreserveExactRevision(t *testing.T) {
 	current, _, _ := buildS5cmdFileInfo(currentURI, got, dest, nil, options)
 	if old.S5cmdManifestPath != current.S5cmdManifestPath+"--"+revision {
 		t.Fatalf("expected distinct revision paths, got %q and %q", old.S5cmdManifestPath, current.S5cmdManifestPath)
+	}
+	references := newCitationRun(&Options{}, nil)
+	references.observeFiles([]*FileInfo{old})
+	if entry := references.entries["doi:"+analysisDOI]; len(references.entries) != 1 || entry == nil || entry.Name != analysisID {
+		t.Fatalf("expected the annotation citation alone, got %+v", references.entries)
 	}
 	options.DirectoryMode = "descriptive"
 	descriptive, _, _ := buildS5cmdFileInfo(oldURI, got, dest, nil, options)

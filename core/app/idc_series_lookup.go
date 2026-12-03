@@ -52,6 +52,20 @@ const (
 	idcHistoryColumns = "SeriesInstanceUID,series_aws_url,series_size_MB,collection_id,PatientID,StudyInstanceUID,Modality,aws_bucket,crdc_series_uuid"
 )
 
+// A current identity can supply citation fields absent from the history index.
+// If the matching current rows disagree, the historical row has no inferred citation.
+const idcHistoryCitationJoin = `) h
+LEFT JOIN LATERAL (
+	SELECT MIN(c.source_DOI) AS source_DOI, MIN(c.analysis_result_id) AS analysis_result_id
+	FROM "index" c
+	WHERE c.SeriesInstanceUID = h.SeriesInstanceUID
+	  AND c.collection_id = h.collection_id
+	  AND c.StudyInstanceUID = h.StudyInstanceUID
+	  AND c.PatientID = h.PatientID
+	  AND c.Modality = h.Modality
+	HAVING COUNT(DISTINCT (c.source_DOI, c.analysis_result_id)) = 1
+) citation ON TRUE`
+
 var (
 	idcUIDPattern        = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)+$`)
 	idcBucketPattern     = regexp.MustCompile(`^idc-open-data(?:-[a-z0-9-]+)?$`)
@@ -149,13 +163,15 @@ func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint strin
 			columns = append(columns, field)
 		}
 	}
-	query := "SELECT " + strings.Join(columns, ",") + ` FROM "index" WHERE `
+	where := strings.Join(conditions, " OR ")
+	query := "SELECT " + strings.Join(columns, ",") + ` FROM "index" WHERE ` + where
 	if historical {
 		// The same stored revision can span multiple release intervals.
-		query = "SELECT DISTINCT " + idcHistoryColumns + " FROM prior_versions_index WHERE "
+		query = "SELECT DISTINCT h.*, citation.source_DOI, citation.analysis_result_id FROM (SELECT " +
+			idcHistoryColumns + " FROM prior_versions_index WHERE " + where + idcHistoryCitationJoin
 	}
 	request := map[string]any{
-		"sql":      query + strings.Join(conditions, " OR "),
+		"sql":      query,
 		"params":   params,
 		"max_rows": 1000,
 	}
