@@ -182,7 +182,7 @@ func decodeS5cmd(ctx context.Context, client *http.Client, filePath string, outp
 	if err != nil {
 		return nil, 0, nil, fmt.Errorf("open manifest: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	type manifestEntry struct {
 		uri string

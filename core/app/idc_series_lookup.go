@@ -243,7 +243,7 @@ func postIDCJSON(ctx context.Context, client *http.Client, endpoint string, requ
 		}
 		return fmt.Errorf("IDC REST is unavailable; retry this manifest")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return fmt.Errorf("IDC lookup is busy; retry this manifest shortly")
 	}
