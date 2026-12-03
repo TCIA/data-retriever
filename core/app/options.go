@@ -31,7 +31,7 @@ var ErrShowHelp = errors.New("show help")
 
 // Options captures command line parameters shared between CLI and GUI.
 type Options struct {
-	idcIndexCacheDir      string
+	idcRESTURL            string
 	metadataResolver      *downloadMetadataResolver
 	references            *citationRun
 	Input                 string

@@ -324,7 +324,7 @@ wails build --platform darwin/universal -ldflags "-X main.version=$(git describe
 | Series stuck at 0% | Network timeout | Increase max retries, check proxy settings |
 | MD5 validation failed | Corrupted download | Delete the series folder and re-run |
 | App won't open `.tcia` files | File association not set | Right-click the file → Open With → select the app |
-| Could not validate an IDC index during manifest preparation | TDR could not reach the current metadata in Google Cloud Storage | Check that `storage.googleapis.com` is reachable, then retry the manifest |
+| Scoped IDC lookup unavailable | TDR could not resolve the requested series | Check that `api.imaging.datacommons.cancer.gov` is reachable, then retry |
 | Croissant manifest fails to decode | Invalid JSON-LD shape or no actionable rows | Validate JSON syntax and ensure rows include supported `data file` or `manifest` download URLs |
 | Spreadsheet parse fails due to one malformed row | CSV/TSV row has an extra trailing delimiter | Retry with the latest build, which tolerates ragged rows such as a one-off trailing comma/tab |
 

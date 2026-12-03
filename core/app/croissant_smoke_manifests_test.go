@@ -35,7 +35,6 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 		}
 		indexedUIDs = append(indexedUIDs, uids...)
 	}
-	index := mockIDCIndex(t, indexedUIDs)
 	for name, count := range cases {
 		t.Run(name, func(t *testing.T) {
 			doc, err := readCroissantDocument(filepath.Join(root, name))
@@ -58,7 +57,7 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 				}
 			}
 			client := &http.Client{Transport: croissantRoundTripFunc(func(req *http.Request) (*http.Response, error) {
-				if response, ok := mockIDCIndexResponse(req, index); ok {
+				if response, ok := mockIDCManifestLookup(t, req, indexedUIDs); ok {
 					return response, nil
 				}
 				body, ok := inventories[req.URL.String()]
@@ -71,7 +70,7 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(output, "metadata"), 0755); err != nil {
 				t.Fatal(err)
 			}
-			files, err := decodeCroissant(context.Background(), filepath.Join(root, name), client, &Options{Output: output, idcIndexCacheDir: t.TempDir()}, Callbacks{}, map[string]string{})
+			files, err := decodeCroissant(context.Background(), filepath.Join(root, name), client, &Options{Output: output}, Callbacks{}, map[string]string{})
 			if err != nil {
 				t.Fatal(err)
 			}

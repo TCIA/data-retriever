@@ -53,11 +53,15 @@ acceptance, report validation, missing/modified binary detection and cancellatio
 fallback. The workflow uploads wheels and SHA256SUMS as review artifacts. It
 has read-only repository permissions and no PyPI publishing step or token.
 
-IDC metadata is fetched from IDC's public Google Cloud Storage bucket when a
-manifest requires series lookup. TDR checks the current and historical indexes
-before using its local cache. The first such run fetches roughly 79 MB of
-metadata as of December 2026. TDR reports byte counts while downloading an index
-and row counts while matching the manifest.
+TDR uses public IDC REST directly to resolve the series UIDs or IDC S3 locators
+in the manifest. TDR checks the current public index first and queries IDC's
+history index only for unmatched exact S3 locators. A retained revision uses the
+metadata supplied by the history index and a directory ending in its IDC
+series UUID, so it can coexist with the current revision. TDR checks for
+complete, unique responses and obtains payloads directly from storage. A
+locator missing from both indexes or a listed prefix with no objects fails.
+Legacy UID manifests still use NBIA for series the current IDC index does not
+match.
 
 ## Noninteractive contract
 
@@ -65,9 +69,8 @@ and row counts while matching the manifest.
 uses the shared manifest/download options. Stdin is never read for prompts.
 `--prompt` is rejected; controlled downloads use `--auth /path/to/key.json`.
 `--help`, `--version`, and `--croissant-list` perform no transfer. The headless
-entry point skips application update checks. A manifest that needs IDC series
-lookup requires access to `storage.googleapis.com` for cache revalidation. If
-revalidation fails, the command reports a transfer error.
+entry point skips application update checks. A manifest that needs IDC series lookup requires access to the
+public IDC REST endpoint. If it is unavailable, TDR reports a transfer error.
 
 Exit codes: 0 success/help/version; 1 transfer or report failure; 2 invalid
 arguments or missing policy acceptance; 130 cancellation. Partial item failures

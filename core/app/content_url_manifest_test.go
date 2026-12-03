@@ -134,9 +134,8 @@ func TestLegacySeriesManifestsKeepDICOMRouting(t *testing.T) {
 	if err := os.WriteFile(croissantPath, []byte(croissant), 0600); err != nil {
 		t.Fatal(err)
 	}
-	index := mockIDCIndex(t, []string{"9.9.9"})
 	client := &http.Client{Transport: controlledRoundTripFunc(func(req *http.Request) (*http.Response, error) {
-		if response, ok := mockIDCIndexResponse(req, index); ok {
+		if response, ok := mockIDCManifestLookup(t, req, []string{"9.9.9"}); ok {
 			return response, nil
 		}
 		var body string
@@ -155,7 +154,7 @@ func TestLegacySeriesManifestsKeepDICOMRouting(t *testing.T) {
 	})}
 	for _, input := range []string{manifest, croissantPath} {
 		t.Run(filepath.Base(input), func(t *testing.T) {
-			options := &Options{Output: t.TempDir(), idcIndexCacheDir: t.TempDir()}
+			options := &Options{Output: t.TempDir()}
 			if err := createMetadataDir(options.Output); err != nil {
 				t.Fatal(err)
 			}
