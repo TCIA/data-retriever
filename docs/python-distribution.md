@@ -57,7 +57,9 @@ TDR uses public IDC REST directly to resolve the series UIDs or IDC S3 locators
 in the manifest. TDR checks the current public index first and queries IDC's
 history index only for unmatched exact S3 locators. A retained revision uses the
 metadata supplied by the history index and a directory ending in its IDC
-series UUID, so it can coexist with the current revision. TDR checks for
+series UUID, so it can coexist with the current revision. TDR uses citation
+metadata from a matching current series when its dataset identity is
+unambiguous. TDR checks for
 complete, unique responses and obtains payloads directly from storage. A
 locator missing from both indexes or a listed prefix with no objects fails.
 Legacy UID manifests still use NBIA for series the current IDC index does not
