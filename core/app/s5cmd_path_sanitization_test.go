@@ -12,16 +12,16 @@ func TestBuildS5cmdFileInfo_DescriptivePathIsSanitized(t *testing.T) {
 	originalURI := "s3://idc-open-data/some-prefix/data.zip"
 	seriesMeta := map[string]*SeriesMetadata{
 		originalURI: {
-			SeriesInstanceUID:  "1.3.6.1.4.1.14519.5.2.1.7085.2036.150542968706930261866940519950",
-			series_size_MB:     1.25,
-			collection_id:      "Pelvic:Reference/Data",
-			PatientID:          "Pelvic-Ref*009",
-			StudyInstanceUID:   "1.2.3.4.56789",
-			StudyDate:          "07-09-2013",
-			StudyDescription:   "Infinity-1 Treat:Tx Plan",
-			SeriesNumber:       "56406.000000",
-			SeriesDescription:  "NewCBCT:Acq",
-			analysis_result_id: "analysis|id?123",
+			SeriesInstanceUID: "1.3.6.1.4.1.14519.5.2.1.7085.2036.150542968706930261866940519950",
+			SeriesSizeMB:      1.25,
+			CollectionID:      "Pelvic:Reference/Data",
+			PatientID:         "Pelvic-Ref*009",
+			StudyInstanceUID:  "1.2.3.4.56789",
+			StudyDate:         "07-09-2013",
+			StudyDescription:  "Infinity-1 Treat:Tx Plan",
+			SeriesNumber:      "56406.000000",
+			SeriesDescription: "NewCBCT:Acq",
+			AnalysisResultID:  "analysis|id?123",
 		},
 	}
 
@@ -46,8 +46,8 @@ func TestBuildS5cmdFileInfo_DescriptivePathIsSanitized(t *testing.T) {
 	if fi.S5cmdManifestPath == "" {
 		t.Fatal("expected S5cmdManifestPath to be set")
 	}
-	if _, err := os.Stat(fi.S5cmdManifestPath); err != nil {
-		t.Fatalf("expected output directory to exist, got: %v", err)
+	if _, err := os.Stat(fi.S5cmdManifestPath); !os.IsNotExist(err) {
+		t.Fatalf("expected directory creation to wait for the transfer worker, got: %v", err)
 	}
 
 	rel, err := filepath.Rel(outputDir, fi.S5cmdManifestPath)

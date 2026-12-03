@@ -55,6 +55,24 @@ describe('ManifestDownloadCardComponent', () => {
     };
   }
 
+  it('shows IDC preparation progress before any download is active', () => {
+    const component = createComponent();
+    component.run = createRunState({
+      status: 'initializing',
+      idcPreparation: 'Downloading IDC current index · 4.0 / 74.1 MB',
+    });
+
+    expect(component.statusLabel).toBe('Preparing metadata');
+    expect(component.showTransferSpinner).toBeTrue();
+    expect(component.transferStatusText).toBe('Downloading IDC current index · 4.0 / 74.1 MB');
+
+    component.run.idcPreparation = 'Matching IDC current index · 8192 / 1044191 rows';
+    expect(component.transferStatusText).toContain('8192');
+    component.run.isPaused = true;
+    expect(component.showTransferSpinner).toBeFalse();
+    expect(component.transferStatusText).toBe('');
+  });
+
   it('shows Open Folder when all series are completed', () => {
     const component = createComponent();
     component.run = createRunState();
