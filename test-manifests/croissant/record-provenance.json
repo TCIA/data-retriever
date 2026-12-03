@@ -1,0 +1,41 @@
+{
+  "4d-lung.tcia": {
+    "records": 1,
+    "source": "collections/4d-lung/recordsets/42107-public-dicom-series.csv",
+    "sha256": "c3f7c96b5e297067ca1bdf175efa7754ce2a1e66b398a3d0ca526b9e4e787bf7"
+  },
+  "cmb-aml-ctdc.csv": {
+    "records": 1,
+    "source": "collections/cmb-aml/recordsets/48107-controlled-drs-files.csv",
+    "sha256": "af2091f8496049bf12538b83e8772d459885e0400f93b461af300c76ba542c42"
+  },
+  "cmb-aml-idc.tcia": {
+    "records": 1,
+    "source": "collections/cmb-aml/recordsets/48105-public-dicom-series.csv",
+    "sha256": "7c8558b232a3d2e1ea23be198073d5688a6740d9b7265d5f1f15daf4bbd91aa4"
+  },
+  "dbt.tcia": {
+    "records": 1,
+    "source": "First UID of https://www.cancerimagingarchive.net/wp-content/uploads/BSC-DBT-Train-manifest.tcia",
+    "sha256": "d44835129a9d22668798719b0115931942bd09eb85903701040b9a8cc2545aa7"
+  },
+  "hnscc-gc.csv": {
+    "records": 1,
+    "source": {
+      "bundle": "ba1a6962d14ee84007515774a3e71448dc3d0e163ec57c22cc6feb4898507362",
+      "selection": "smallest positive source series-size estimate",
+      "source_series_size_bytes": 16896
+    },
+    "sha256": "248ac1d589a2befc3125b0346092baeb587d3f4c290d6e726babe9ea3c6cacfe"
+  },
+  "pathdb.csv": {
+    "records": 2,
+    "source": "collections/hnscc-mif-mihc-comparison/recordsets/pathdb-images.csv",
+    "sha256": "6cab38610c9666341437d27b93fba17f3242716b2412c10aac5a3782515b8a0c"
+  },
+  "saros-data.csv": {
+    "records": 2,
+    "source": "analysis-results/saros/recordsets/46291-data-records.csv",
+    "sha256": "f946447a2875f361a54b2965cb73b0bed17aeddab610f376fed3bd07945cebcb"
+  }
+}

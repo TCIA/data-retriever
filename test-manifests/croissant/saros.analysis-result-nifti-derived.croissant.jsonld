@@ -1,0 +1,1299 @@
+{
+  "@context": {
+    "@language": "en",
+    "@vocab": "https://schema.org/",
+    "arrayShape": "cr:arrayShape",
+    "citeAs": "cr:citeAs",
+    "column": "cr:column",
+    "conformsTo": "dct:conformsTo",
+    "containedIn": "cr:containedIn",
+    "cr": "http://mlcommons.org/croissant/",
+    "rai": "http://mlcommons.org/croissant/RAI/",
+    "data": {
+      "@id": "cr:data",
+      "@type": "@json"
+    },
+    "dataType": {
+      "@id": "cr:dataType",
+      "@type": "@vocab"
+    },
+    "dct": "http://purl.org/dc/terms/",
+    "description": {
+      "@container": "@language"
+    },
+    "equivalentProperty": "cr:equivalentProperty",
+    "examples": {
+      "@id": "cr:examples",
+      "@type": "@json"
+    },
+    "extract": "cr:extract",
+    "field": "cr:field",
+    "fileProperty": "cr:fileProperty",
+    "fileObject": "cr:fileObject",
+    "fileSet": "cr:fileSet",
+    "format": "cr:format",
+    "includes": "cr:includes",
+    "isArray": "cr:isArray",
+    "isLiveDataset": "cr:isLiveDataset",
+    "jsonPath": "cr:jsonPath",
+    "key": "cr:key",
+    "md5": "cr:md5",
+    "name": {
+      "@container": "@language"
+    },
+    "parentField": "cr:parentField",
+    "path": "cr:path",
+    "recordSet": "cr:recordSet",
+    "references": "cr:references",
+    "regex": "cr:regex",
+    "repeated": "cr:repeated",
+    "replace": "cr:replace",
+    "samplingRate": "cr:samplingRate",
+    "sc": "https://schema.org/",
+    "separator": "cr:separator",
+    "source": "cr:source",
+    "subField": "cr:subField",
+    "transform": "cr:transform",
+    "odrl": "http://www.w3.org/ns/odrl/2/",
+    "sdVersion": "cr:sdVersion",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@type": "sc:Dataset",
+  "@id": "https://doi.org/10.25737/SZ96-ZG60",
+  "conformsTo": "http://mlcommons.org/croissant/1.1",
+  "name": "SAROS - A large, heterogeneous, and sparsely annotated segmentation dataset on CT imaging data",
+  "alternateName": "SAROS",
+  "description": "Bounded smoke test sample. Sparsely Annotated Region and Organ Segmentation (SAROS) contributes a large heterogeneous semantic segmentation annotation dataset for existing CT imaging cases on TCIA. The goal of this dataset is to provide high-quality annotations for building body composition analysis tools (References: Koitka 2020 and Haubold 2023 ). Existing in-house segmentation models were employed to generate annotation candidates on randomly selected cases. All generated annotations were manually reviewed and corrected by medical residents and students on every fifth axial slice while other slices were set to an ignore label (numeric value 255). 900 CT series from 882 patients were randomly selected from the following TCIA collections (number of CTs per collection in parenthesis): ACRIN-FLT-Breast (32), ACRIN-HNSCC-FDG-PET/CT (48), ACRIN-NSCLC-FDG-PET (129), Anti-PD-1_Lung (12), Anti-PD-1_MELANOMA (2), C4KC-KiTS (175), COVID-19-NY-SBU (1), CPTAC-CM (1), CPTAC-LSCC (3), CPTAC-LUAD (1), CPTAC-PDA (8), CPTAC-UCEC (26), HNSCC (17), Head-Neck Cetuximab (12), LIDC-IDRI (133), Lung-PET-CT-Dx (17), NSCLC Radiogenomics (7), NSCLC-Radiomics (56), NSCLC-Radiomics-Genomics (20), Pancreas-CT (58), QIN-HEADNECK (94), Soft-tissue-Sarcoma (6), TCGA-HNSC (1), TCGA-LIHC (33), TCGA-LUAD (2), TCGA-LUSC (3), TCGA-STAD (2), TCGA-UCEC (1). A script to download and resample the images is provided in our GitHub repository: https://github.com/UMEssen/saros-dataset The annotations are provided in NIfTI format and were performed on 5mm slice thickness. The annotation files define foreground labels on the same axial slices and match pixel-perfect. In total, 13 semantic body regions and 6 body part labels were annotated with an index that corresponds to a numeric value in the segmentation file. Body Regions Subcutaneous Tissue Muscle Abdominal Cavity Thoracic Cavity Bones Parotid Glands Pericardium Breast Implant Mediastinum Brain Spinal Cord Thyroid Glands Submandibular Glands Body Parts Torso Head Right Leg Left Leg Right Arm Left Arm The labels which were modified or require further commentary are listed and explained below: Subcutaneous Adipose Tissue: The cutis was included into this label due to its limited differentiation in 5mm-CT. Muscle: All muscular tissue was segmented contiguously and not separated into single muscles. Thus, fascias and intermuscular fat were included into the label. Inter- and intramuscular fat is subtracted automatically in the process. Abdominal Cavity: This label includes the pelvis. The label does not separate between the positional relationships of the peritoneum. Mediastinum: The International Thymic Malignancy Group (ITMIG) scheme was used for the segmentation guidelines. Head + Neck: The neck is confined by the base of the trapezius muscle. Right + Left Leg: The legs are separated from the torso by the line between the two lowest points of the Rami ossa pubis. Right + Left Arm: The arms are separated from the torso by the diagonal between the most lateral point of the acromion and the tuberculum infraglenoidale. For reproducibility on downstream tasks, five cross-validation folds and a test set were pre-defined and are described in the provided spreadsheet. Segmentation was conducted strictly in accordance with anatomical guidelines and only modified if required for the gain of segmentation efficiency.",
+  "url": "https://www.cancerimagingarchive.net/analysis-result/saros/",
+  "creator": {
+    "@type": "Organization",
+    "name": "The Cancer Imaging Archive",
+    "url": "https://www.cancerimagingarchive.net/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "The Cancer Imaging Archive",
+    "url": "https://www.cancerimagingarchive.net/"
+  },
+  "includedInDataCatalog": {
+    "@type": "DataCatalog",
+    "@id": "https://www.cancerimagingarchive.net/#catalog",
+    "name": "The Cancer Imaging Archive",
+    "url": "https://www.cancerimagingarchive.net/",
+    "publisher": {
+      "@type": "Organization",
+      "name": "The Cancer Imaging Archive",
+      "url": "https://www.cancerimagingarchive.net/"
+    }
+  },
+  "license": [
+    "https://creativecommons.org/licenses/by/4.0/"
+  ],
+  "citeAs": "Koitka, S., Baldini, G., Kroll, L., van Landeghem, N., Haubold, J., Sung Kim, M., Kleesiek, J., Nensa, F., & Hosch, R. (2023). SAROS - A large, heterogeneous, and sparsely annotated segmentation dataset on CT imaging data (SAROS) (Version 2) [Data set]. The Cancer Imaging Archive. https://doi.org/10.25737/SZ96-ZG60",
+  "keywords": [
+    "SAROS",
+    "Analysis Result",
+    "Adenocarcinoma",
+    "Endometrial Carcinoma",
+    "Cutaneous Melanoma",
+    "Ductal Adenocarcinoma",
+    "Head and Neck Carcinomas",
+    "Head and Neck Squamous Cell Carcinoma",
+    "Kidney Cancer",
+    "Lung Adenocarcinoma",
+    "Malignant Lung Neoplasm",
+    "Lung Squamous Cell Carcinoma",
+    "Melanoma",
+    "Soft Tissue Sarcoma",
+    "Squamous Cell Carcinoma",
+    "Stomach Adenocarcinoma",
+    "COVID-19 Infection",
+    "Breast Cancer",
+    "Hepatocellular Carcinoma",
+    "Lung Non-Small Cell Carcinoma",
+    "Healthy Subject",
+    "Non-Cancer",
+    "Breast",
+    "Chest",
+    "Limb",
+    "Craniocervical Region",
+    "Kidney",
+    "Liver",
+    "Lung",
+    "Pancreas",
+    "Skin of Body",
+    "Stomach",
+    "Uterus",
+    "Head",
+    "Neck",
+    "Human"
+  ],
+  "sdPublisher": {
+    "@type": "Organization",
+    "name": "The Cancer Imaging Archive",
+    "url": "https://www.cancerimagingarchive.net/"
+  },
+  "sdVersion": "0.1.0",
+  "isLiveDataset": true,
+  "conditionsOfAccess": "Open-access TCIA data. Users must follow the listed license and TCIA Data Usage Policies and Restrictions.",
+  "usageInfo": [
+    {
+      "@type": "CreativeWork",
+      "@id": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/",
+      "name": "TCIA Data Usage Policies and Restrictions",
+      "url": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/"
+    }
+  ],
+  "distribution": [
+    {
+      "@type": "cr:FileObject",
+      "@id": "file-46291",
+      "name": "saros-data.csv",
+      "contentUrl": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/saros-data.csv",
+      "encodingFormat": [
+        "text/csv"
+      ],
+      "conditionsOfAccess": "Open-access TCIA data. Users must follow the listed license and TCIA Data Usage Policies and Restrictions.",
+      "usageInfo": [
+        {
+          "@type": "CreativeWork",
+          "@id": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/",
+          "name": "TCIA Data Usage Policies and Restrictions",
+          "url": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/"
+        },
+        {
+          "@type": "CreativeWork",
+          "@id": "https://creativecommons.org/licenses/by/4.0/",
+          "name": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "description": "Segmentation Information Spreadsheet (smoke test sample)",
+      "contentSize": "585 B",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "dateModified": "2023-11-20",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download id",
+          "value": "46291"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download title",
+          "value": "Segmentation Information Spreadsheet (smoke test sample)"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA access level",
+          "value": "open"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA data types",
+          "value": [
+            "Radiomic Feature"
+          ]
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA file types",
+          "value": [
+            "CSV"
+          ]
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download artifact role",
+          "value": "data file"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA access mechanism",
+          "value": "direct download"
+        }
+      ],
+      "sha256": "f946447a2875f361a54b2965cb73b0bed17aeddab610f376fed3bd07945cebcb"
+    }
+  ],
+  "recordSet": [
+    {
+      "@type": "cr:RecordSet",
+      "@id": "download-46291",
+      "name": "Segmentation Information Spreadsheet (smoke test sample)",
+      "description": "Bounded smoke test sample derived from the TCIA catalog access record 46291.",
+      "dataType": "sc:DataDownload",
+      "key": {
+        "@id": "download-46291/download_id"
+      },
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/download_id",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/download_url",
+          "dataType": "sc:URL"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/file_object_id",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/download_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/data_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/file_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/download_artifact_role",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/access_mechanism",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/access_level",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/license_label",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-46291/license_url",
+          "dataType": "sc:URL"
+        }
+      ],
+      "data": [
+        {
+          "download-46291/download_id": "46291",
+          "download-46291/download_url": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/saros-data.csv",
+          "download-46291/file_object_id": "file-46291",
+          "download-46291/download_types": [],
+          "download-46291/data_types": [
+            "Radiomic Feature"
+          ],
+          "download-46291/file_types": [
+            "CSV"
+          ],
+          "download-46291/download_artifact_role": "data file",
+          "download-46291/access_mechanism": "direct download",
+          "download-46291/access_level": "open",
+          "download-46291/license_label": "CC BY 4.0",
+          "download-46291/license_url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "conditionsOfAccess": "Open-access TCIA data. Users must follow the listed license and TCIA Data Usage Policies and Restrictions.",
+      "usageInfo": [
+        {
+          "@type": "CreativeWork",
+          "@id": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/",
+          "name": "TCIA Data Usage Policies and Restrictions",
+          "url": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/"
+        },
+        {
+          "@type": "CreativeWork",
+          "@id": "https://creativecommons.org/licenses/by/4.0/",
+          "name": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "prov:wasGeneratedBy": {
+        "@id": "#smoke-test-derivation"
+      }
+    }
+  ],
+  "isBasedOn": [
+    {
+      "@type": "Dataset",
+      "name": "ACRIN-FLT-Breast",
+      "url": "https://www.cancerimagingarchive.net/collection/acrin-flt-breast/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2017.ol20zmxg",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2017.ol20zmxg",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 32
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:41233"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "ACRIN-HNSCC-FDG-PET-CT",
+      "url": "https://www.cancerimagingarchive.net/collection/acrin-hnscc-fdg-pet-ct/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2016.JQEJZZNG",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2016.JQEJZZNG",
+      "alternateName": "ACRIN-HNSCC-FDG-PET/CT",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 48
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:41219"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "ACRIN-NSCLC-FDG-PET",
+      "url": "https://www.cancerimagingarchive.net/collection/acrin-nsclc-fdg-pet/",
+      "@id": "https://doi.org/10.7937/tcia.2019.30ilqfcl",
+      "identifier": "https://doi.org/10.7937/tcia.2019.30ilqfcl",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 129
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:41269"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "Anti-PD-1_Lung",
+      "url": "https://www.cancerimagingarchive.net/collection/anti-pd-1_lung/",
+      "@id": "https://doi.org/10.7937/tcia.2019.zjjwb9ip",
+      "identifier": "https://doi.org/10.7937/tcia.2019.zjjwb9ip",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 12
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:41419"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "Anti-PD-1_MELANOMA",
+      "url": "https://www.cancerimagingarchive.net/collection/anti-pd-1_melanoma/",
+      "@id": "https://doi.org/10.7937/tcia.2019.1ae0qtcu",
+      "identifier": "https://doi.org/10.7937/tcia.2019.1ae0qtcu",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 2
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:41425"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "C4KC-KiTS",
+      "url": "https://www.cancerimagingarchive.net/collection/c4kc-kits/",
+      "@id": "https://doi.org/10.7937/TCIA.2019.IX49E8NX",
+      "identifier": "https://doi.org/10.7937/TCIA.2019.IX49E8NX",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 175
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:42171"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "COVID-19-NY-SBU",
+      "url": "https://www.cancerimagingarchive.net/collection/covid-19-ny-sbu/",
+      "@id": "https://doi.org/10.7937/TCIA.BBAG-2923",
+      "identifier": "https://doi.org/10.7937/TCIA.BBAG-2923",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 1
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:43691"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "CPTAC-CM",
+      "url": "https://www.cancerimagingarchive.net/collection/cptac-cm/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2018.ODU24GZE",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2018.ODU24GZE",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 1
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:44599"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "CPTAC-LSCC",
+      "url": "https://www.cancerimagingarchive.net/collection/cptac-lscc/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2018.6EMUB5L2",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2018.6EMUB5L2",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 3
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:45043"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "CPTAC-LUAD",
+      "url": "https://www.cancerimagingarchive.net/collection/cptac-luad/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2018.PAT12TBS",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2018.PAT12TBS",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 1
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:44929"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "CPTAC-PDA",
+      "url": "https://www.cancerimagingarchive.net/collection/cptac-pda/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2018.SC20FO18",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2018.SC20FO18",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 8
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:45161"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "CPTAC-UCEC",
+      "url": "https://www.cancerimagingarchive.net/collection/cptac-ucec/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2018.3R3JUISW",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2018.3R3JUISW",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 26
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:46845"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "HNSCC",
+      "url": "https://www.cancerimagingarchive.net/collection/hnscc/",
+      "@id": "https://doi.org/10.7937/k9/tcia.2020.a8sh-7363",
+      "identifier": "https://doi.org/10.7937/k9/tcia.2020.a8sh-7363",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 17
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:42503"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "Head-Neck Cetuximab",
+      "url": "https://www.cancerimagingarchive.net/collection/head-neck-cetuximab/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2015.7AKGJUPZ",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2015.7AKGJUPZ",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 12
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:42371"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "LIDC-IDRI",
+      "url": "https://www.cancerimagingarchive.net/collection/lidc-idri/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 133
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:42151"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "Lung-PET-CT-Dx",
+      "url": "https://www.cancerimagingarchive.net/collection/lung-pet-ct-dx/",
+      "@id": "https://doi.org/10.7937/TCIA.2020.NNC2-0461",
+      "identifier": "https://doi.org/10.7937/TCIA.2020.NNC2-0461",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 17
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:41365"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "NSCLC Radiogenomics",
+      "url": "https://www.cancerimagingarchive.net/collection/nsclc-radiogenomics/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2017.7hs46erv",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2017.7hs46erv",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 7
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:42977"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "NSCLC-Radiomics",
+      "url": "https://www.cancerimagingarchive.net/collection/nsclc-radiomics/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2015.PF0M9REI",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2015.PF0M9REI",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 56
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:43005"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "NSCLC-Radiomics-Genomics",
+      "url": "https://www.cancerimagingarchive.net/collection/nsclc-radiomics-genomics/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2015.L4FRET6Z",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2015.L4FRET6Z",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 20
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:43015"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "Pancreas-CT",
+      "url": "https://www.cancerimagingarchive.net/collection/pancreas-ct/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 58
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:43071"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "QIN-HEADNECK",
+      "url": "https://www.cancerimagingarchive.net/collection/qin-headneck/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2015.K0F5CGLI",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2015.K0F5CGLI",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 94
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:43315"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "Soft-tissue-Sarcoma",
+      "url": "https://www.cancerimagingarchive.net/collection/soft-tissue-sarcoma/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2015.7GO2GSKS",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2015.7GO2GSKS",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 6
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:41469"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "TCGA-HNSC",
+      "url": "https://www.cancerimagingarchive.net/collection/tcga-hnsc/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2016.LXKQ47MS",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2016.LXKQ47MS",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 1
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:43955"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "TCGA-LIHC",
+      "url": "https://www.cancerimagingarchive.net/collection/tcga-lihc/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2016.IMMQW8UQ",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2016.IMMQW8UQ",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 33
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:44041"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "TCGA-LUAD",
+      "url": "https://www.cancerimagingarchive.net/collection/tcga-luad/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2016.JGNIHEP5",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2016.JGNIHEP5",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 2
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:44097"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "TCGA-LUSC",
+      "url": "https://www.cancerimagingarchive.net/collection/tcga-lusc/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2016.TYGKKFMQ",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2016.TYGKKFMQ",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 3
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:44129"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "TCGA-STAD",
+      "url": "https://www.cancerimagingarchive.net/collection/tcga-stad/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2016.GDHL9KIM",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2016.GDHL9KIM",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 2
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:44257"
+        }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "name": "TCGA-UCEC",
+      "url": "https://www.cancerimagingarchive.net/collection/tcga-ucec/",
+      "@id": "https://doi.org/10.7937/K9/TCIA.2016.GKJ0ZWAC",
+      "identifier": "https://doi.org/10.7937/K9/TCIA.2016.GKJ0ZWAC",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source CT series count",
+          "value": 1
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection inference",
+          "value": "Parsed from analysis-result summary text"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection identity resolution",
+          "value": "Matched visible snapshot Collection"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA source collection snapshot record",
+          "value": "collections:44377"
+        }
+      ]
+    }
+  ],
+  "sameAs": [
+    "https://doi.org/10.25737/SZ96-ZG60"
+  ],
+  "identifier": [
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA short title",
+      "value": "SAROS"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA dataset type",
+      "value": "Analysis Result"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "DOI",
+      "value": "10.25737/SZ96-ZG60"
+    }
+  ],
+  "dateModified": "2024-03-07",
+  "citation": [
+    {
+      "@type": "CreativeWork",
+      "name": "Clark, K., Vendt, B., Smith, K., Freymann, J., Kirby, J., Koppel, P., Moore, S., Phillips, S., Maffitt, D., Pringle, M., Tarbox, L., & Prior, F. (2013). The Cancer Imaging Archive (TCIA): Maintaining and Operating a Public Information Repository . In Journal of Digital Imaging (Vol. 26, Issue 6, pp. 1045–1057). Springer Science and Business Media LLC. https://doi.org/10.1007/s10278-013-9622-7",
+      "identifier": "10.1007/s10278-013-9622-7",
+      "url": "https://doi.org/10.1007/s10278-013-9622-7"
+    },
+    {
+      "@type": "CreativeWork",
+      "name": "Koitka, S., Baldini, G., Kroll, L., van Landeghem, N., Pollok, O. B., Haubold, J., Pelka, O., Kim, M., Kleesiek, J., Nensa, F., & Hosch, R. (2024). SAROS: A dataset for whole-body region and organ segmentation in CT imaging . In Scientific Data (Vol. 11, Issue 1). Springer Science and Business Media LLC. https://doi.org/10.1038/s41597-024-03337-6",
+      "identifier": "10.1038/s41597-024-03337-6",
+      "url": "https://doi.org/10.1038/s41597-024-03337-6"
+    }
+  ],
+  "additionalProperty": [
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA access level",
+      "value": "open"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA license status",
+      "value": "Open (Creative Commons)"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA subjects",
+      "value": "882"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA program",
+      "value": "program_name: Community; related_collections: 4D-LUNG; AAPM-RT-MAC; ADRENAL-ACC-KI67-SEG; AML-CYTOMORPHOLOGY_LMU; AML-CYTOMORPHOLOGY_MLL_HELMHOLTZ; ANTI-PD-1_LUNG; ANTI-PD-1_MELANOMA; B-MODE-AND-CEUS-LIVER; BONE-MARROW-CYTOMORPHOLOGY_MLL_HELMHOLTZ_FRAUNHOFER; BRAIN-TR-GAMMAKNIFE; BRAIN-TUMOR-PROGRESSION; BREAST-CANCER-SCREENING-DBT; BREAST-DIAGNOSIS; BREAST-MRI-NACT-PILOT; BURDENKO-GBM-PROGRESSION; C4KC-KITS; CBIS-DDSM; CC-RADIOMICS-PHANTOM; CC-RADIOMICS-PHANTOM-2; CC-RADIOMICS-PHANTOM-3; CC-TUMOR-HETEROGENEITY; CMMD; C-NMC-2019; COLORECTAL-LIVER-METASTASES; CRC_FFPE-CODEX_CELLNEIGHS; CT-LYMPH-NODES; CT-ORG; CT-PHANTOM4RADIOMICS; CTPRED-SUNITINIB-PANNET; CT-VS-PET-VENTILATION-IMAGING; DRO-TOOLKIT; DUKE-BREAST-CANCER-MRI; EXACT; HCC-TACE-SEG; HEAD-NECK-PET-CT; HEAD-NECK-RADIOMICS-HN1; HNSCC; HNSCC-3DCT-RT; HNSCC-MIF-MIHC-COMPARISON; IVYGAP; LCTSC; LDCT-AND-PROJECTION-DATA; LGG-1P19QDELETION; LIDC-IDRI; LUNG-FUSED-CT-PATHOLOGY; LUNG-PET-CT-DX; LUNGCT-DIAGNOSIS; MIMM_SBILAB; MOUSE-ASTROCYTOMA; MOUSE-MAMMARY; MRI-DIR; NAF-PROSTATE; NSCLC-RADIOGENOMICS; NSCLC-RADIOMICS; NSCLC-RADIOMICS-GENOMICS; NSCLC-RADIOMICS-INTEROBSERVER1; OPC-RADIOMICS; OSTEOSARCOMA-TUMOR-ASSESSMENT; PANCREAS-CT; PANCREATIC-CT-CBCT-SEG; PEDIATRIC-CT-SEG; PELVIC-REFERENCE-DATA; POST-NAT-BRCA; PROSTATE-FUSED-MRI-PATHOLOGY; PROSTATE-3T; PROSTATE-ANATOMICAL-EDGE-CASES; PROSTATE-DIAGNOSIS; PROSTATE-MRI; PROSTATE-MRI-US-BIOPSY; PROSTATEX; REMBRANDT; SLN-BREAST; SN-AM; SOFT-TISSUE-SARCOMA; SPIE-AAPM-LUNG-CT-CHALLENGE; STAGEII-COLORECTAL-CT; UCSF-PDGM; UPENN-GBM; VESTIBULAR-SCHWANNOMA-SEG; RHUH-GBM; CATCH; CDD-CESM; DLBCL-MORPHOLOGY; FDG-PET-CT-LESIONS; GAMMAKNIFE-HIPPOCAMPAL; GLIS-RT; HEALTHY-TOTAL-BODY-CTS; HER2-TUMOR-ROIS; HUNGARIAN-COLORECTAL-SCREENING; MENINGIOMA-SEG-CLASS; NADT-PROSTATE; OVARIAN-BEVACIZUMAB-RESPONSE; PCA_BX_3DPATHOLOGY; RADCURE; REMIND; VESTIBULAR-SCHWANNOMA-MC-RC; HE-VS-MPM; BREAST-LESIONS-USG; ADVANCED-MRI-BREAST-LESIONS; PRETREAT-METSTOBRAIN-MASKS; PTRC-HGSOC; CODEX-IMAGING-OF-HCC; Spine-Mets-CT-SEG; DFCI-BCH-BWH-PEDs-HGG; HNC-IMRT-70-33; MEDIASTINAL-LYMPH-NODE-SEG; HISTOLOGYHSI-GB; BRATS-AFRICA; UCSD-PTGBM; RPA-Head-and-Neck-Lymph-Nodes; BCBM-RadioGenomics; MU-Glioma-Post; Brain-Mets-Lung-MRI-Path-Segs; Yale-Brain-Mets-Longitudinal; CT4Harmonization-Multicentric; PSMA-PET-CT-Lesions; Capsule-Endoscopy-SB-NET; HistologyHSI-BC-Recurrence; AURORA-Metastatic-Breast-Multiomics; VESTIBULAR-SCHWANNOMA-MC-RC2; HANCOCK; BraTS-PEDs; TP53-Precursor-Lesions; QIBA-CT-1C; QIBA-CT-LIVER-PHANTOM; UTSW-Glioma; Spinal-Multiple-Myeloma-SEG; UCSD-VS-Longitudinal; Pedi-Cranial-CT-Healthy; UCSD-BMETS-Longitudinal; FHCC-PTRC-Melanoma; related_analysis_results: BRATS-TCGA-GBM; BRATS-TCGA-LGG; HEAD-NECK-CT-ATLAS; Oropharyngeal-Radiomics-Outcomes; MRQY-QUALITY-MEASURES; RSNA-ASNR-MICCAI-BRATS-2021; ISPY1-TUMOR-SEG-RADIOMICS; PROSTATEX-SEG-ZONES; IVYGAP-RADIOMICS; PLETHORA; PAN-CANCER-NUCLEI-SEG; TCGA-OV-PROTEOGENOMICS; RADIOMICS-TUMOR-PHENOTYPES; ISBI-MR-PROSTATE-2013; LUMINALB-BREAST-MR-ENHANCEMENT; SAROS; PROSTATEX-SEG-HIRES; DI-CUBED-REPORTS; CROWDS-CURE-2018; DICOM-SR-BREAST-CLINICAL; RIDER-LUNGCT-SEG; DICOM-LIDC-IDRI-NODULES; DICOM-GLIOMA-SEG; CROWDS-CURE-2017; TIL-WSI-TCGA; NSCLC-RADIOGENOMICS-STANFORD; LUAD-CT-SURVIVAL; TCGA-LGG-MASK; GLIOBLASTOMA-GENOMIC-MAPPING; PULMONARY-NODULES-SEGMENTATION; TCGA-GBM-QI-RADIOGENOMICS; TOMPEI-CMMD; NLST-New-lesion-LongCT; QIBA-VOLCT-1B; LIDC-annot-NLST501"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA source collections",
+      "value": [
+        "ACRIN-FLT-Breast",
+        "ACRIN-HNSCC-FDG-PET-CT",
+        "ACRIN-NSCLC-FDG-PET",
+        "Anti-PD-1_Lung",
+        "Anti-PD-1_MELANOMA",
+        "C4KC-KiTS",
+        "COVID-19-NY-SBU",
+        "CPTAC-CM",
+        "CPTAC-LSCC",
+        "CPTAC-LUAD",
+        "CPTAC-PDA",
+        "CPTAC-UCEC",
+        "HNSCC",
+        "Head-Neck Cetuximab",
+        "LIDC-IDRI",
+        "Lung-PET-CT-Dx",
+        "NSCLC Radiogenomics",
+        "NSCLC-Radiomics",
+        "NSCLC-Radiomics-Genomics",
+        "Pancreas-CT",
+        "QIN-HEADNECK",
+        "Soft-tissue-Sarcoma",
+        "TCGA-HNSC",
+        "TCGA-LIHC",
+        "TCGA-LUAD",
+        "TCGA-LUSC",
+        "TCGA-STAD",
+        "TCGA-UCEC"
+      ]
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA source image access levels",
+      "value": [
+        "controlled",
+        "open",
+        "open_noncommercial"
+      ]
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA source image licenses",
+      "value": [
+        "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+        "https://creativecommons.org/licenses/by/3.0/",
+        "https://creativecommons.org/licenses/by-nc/3.0/",
+        "https://creativecommons.org/licenses/by/4.0/"
+      ]
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA source image access systems",
+      "value": [
+        "General Commons",
+        "Imaging Data Commons (IDC)"
+      ]
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "Croissant generator",
+      "value": "tcia-croissant-prototype/0.1.0"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA snapshot schema version",
+      "value": "9"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA external resources",
+      "value": [
+        "Software/Source Code"
+      ]
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA has TCIA clinical download",
+      "value": false
+    }
+  ],
+  "subjectOf": {
+    "@type": [
+      "sc:CreativeWork",
+      "prov:Entity"
+    ],
+    "name": "Bounded TCIA Data Retriever smoke test JSON-LD",
+    "encodingFormat": "application/ld+json",
+    "prov:wasDerivedFrom": {
+      "@id": "https://raw.githubusercontent.com/kirbyju/tcia-croissant-odrl/6ef2ba4f824be4cf8d99e07828dc8037db14d270/catalog/analysis-results/saros/croissant.jsonld"
+    },
+    "prov:wasGeneratedBy": {
+      "@id": "#smoke-test-derivation",
+      "@type": "prov:Activity",
+      "name": "Bounded smoke test selection"
+    }
+  }
+}
