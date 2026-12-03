@@ -10,6 +10,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
 func TestIDCScopedLookup(t *testing.T) {
@@ -37,10 +40,16 @@ func TestIDCScopedLookup(t *testing.T) {
 					SQL    string
 					Params []string
 				}
-				if err := json.NewDecoder(r.Body).Decode(&request); err != nil ||
-					!strings.Contains(request.SQL, `FROM "index" WHERE SeriesInstanceUID IN (?) OR series_aws_url IN (?)`) ||
+				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+					t.Error(err)
+				}
+				if tc.name == "missing" && strings.Contains(request.SQL, "FROM prior_versions_index WHERE series_aws_url IN (?)") {
+					if !slices.Equal(request.Params, []string{uri}) {
+						t.Errorf("unscoped history request: %+v", request)
+					}
+				} else if !strings.Contains(request.SQL, `FROM "index" WHERE SeriesInstanceUID IN (?) OR series_aws_url IN (?)`) ||
 					!slices.Equal(request.Params, []string{uid, uri}) {
-					t.Errorf("unscoped IDC request: %+v, %v", request, err)
+					t.Errorf("unscoped IDC request: %+v", request)
 				}
 				w.WriteHeader(tc.status)
 				_ = json.NewEncoder(w).Encode(map[string]any{"rows": tc.rows, "row_count": len(tc.rows), "truncated": tc.truncated})
@@ -65,6 +74,71 @@ func TestIDCScopedLookup(t *testing.T) {
 				t.Fatalf("missing series resolved: %v %v", got, byUID)
 			}
 		})
+	}
+}
+
+func TestIDCHistoricalLookupsPreserveExactRevision(t *testing.T) {
+	const (
+		uid          = "1.2.3"
+		revision     = "5c265262-b357-4636-8c3f-7279646c17fe"
+		oldURI       = "s3://idc-open-data/" + revision + "/*"
+		currentURI   = "s3://idc-open-data/current/*"
+		withdrawnURI = "s3://idc-open-data/withdrawn/*"
+		missingUID   = "1.2.4"
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			SQL    string
+			Params []string
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+		}
+		row := SeriesMetadata{SeriesInstanceUID: uid, SeriesAWSURL: currentURI, SeriesDescription: "current"}
+		if strings.Contains(request.SQL, "FROM prior_versions_index WHERE series_aws_url IN (?,?)") {
+			if !slices.Equal(request.Params, []string{oldURI, withdrawnURI}) {
+				t.Errorf("unexpected history selection: %v", request.Params)
+			}
+			row = SeriesMetadata{SeriesInstanceUID: uid, SeriesAWSURL: oldURI, CRDCSeriesUUID: revision}
+		} else if !strings.Contains(request.SQL, `FROM "index" WHERE`) {
+			t.Errorf("unexpected SQL: %s", request.SQL)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"rows": []SeriesMetadata{row}, "row_count": 1, "truncated": false})
+	}))
+	defer server.Close()
+	got, byUID, err := loadIDCMetadata(context.Background(), server.Client(), Callbacks{},
+		map[string]struct{}{uid: {}, missingUID: {}}, map[string]struct{}{currentURI: {}, oldURI: {}, withdrawnURI: {}},
+		&Options{idcRESTURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byUID[uid] != currentURI || byUID[missingUID] != "" || got[withdrawnURI] != nil ||
+		got[oldURI] == nil || !got[oldURI].historical || got[oldURI].SeriesDescription != "" {
+		t.Fatalf("unexpected resolutions: locators %v, UIDs %v", got, byUID)
+	}
+	options := &Options{DirectoryMode: "classic"}
+	dest := t.TempDir()
+	old, _, _ := buildS5cmdFileInfo(oldURI, got, dest, nil, options)
+	current, _, _ := buildS5cmdFileInfo(currentURI, got, dest, nil, options)
+	if old.S5cmdManifestPath != current.S5cmdManifestPath+"--"+revision {
+		t.Fatalf("expected distinct revision paths, got %q and %q", old.S5cmdManifestPath, current.S5cmdManifestPath)
+	}
+}
+
+func TestIDCHistoricalRevisionWithNoStorageObjectsFails(t *testing.T) {
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("prefix") != "revision/" {
+			t.Errorf("unexpected storage prefix: %q", r.URL.RawQuery)
+		}
+		_, _ = w.Write([]byte(`<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>`))
+	}))
+	defer storage.Close()
+	client := s3.New(s3.Options{Region: "us-east-1", BaseEndpoint: aws.String(storage.URL),
+		UsePathStyle: true, Credentials: aws.AnonymousCredentials{}})
+	file := &FileInfo{DownloadURL: "s3://idc-open-data/revision/*"}
+	err := file.downloadFromS3(context.Background(), t.TempDir(), &Options{S3Client: client}, nil)
+	if err == nil || !strings.Contains(err.Error(), "no objects remain") {
+		t.Fatalf("empty storage prefix must fail, got %v", err)
 	}
 }
 

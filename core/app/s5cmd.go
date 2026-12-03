@@ -151,7 +151,12 @@ func buildS5cmdFileInfo(originalURI string, seriesMeta map[string]*SeriesMetadat
 		)
 		finalDirPath = filepath.Join(outputDir, collection, patientID, studySegment, seriesSegment)
 	} else {
-		finalDirPath = filepath.Join(outputDir, fi.Collection, fi.PatientID, fi.StudyInstanceUID, fi.SeriesInstanceUID)
+		finalDirPath = filepath.Join(outputDir, sanitizePathSegment(fi.Collection),
+			sanitizePathSegment(fi.PatientID), sanitizePathSegment(fi.StudyInstanceUID), fi.SeriesInstanceUID)
+	}
+	if meta.historical {
+		// Different IDC revisions can share a DICOM SeriesInstanceUID.
+		finalDirPath += "--" + meta.CRDCSeriesUUID
 	}
 
 	// The transfer worker creates this directory when it starts the job.
@@ -228,8 +233,8 @@ func decodeS5cmd(ctx context.Context, client *http.Client, filePath string, outp
 				tciaFallbackUIDs = append(tciaFallbackUIDs, entry.uid)
 				continue
 			}
-			callbacks.emitStderr("An S3 location in the manifest is absent from the IDC lookup. Verify the manifest before retrying.\n")
-			return nil, 0, nil, fmt.Errorf("a manifest location is absent from the IDC lookup")
+			callbacks.emitStderr("An S3 location in the manifest is absent from both the current and historical IDC indexes. Verify the manifest before retrying.\n")
+			return nil, 0, nil, fmt.Errorf("a manifest location is absent from both IDC indexes")
 		}
 		if isNew {
 			newJobs++

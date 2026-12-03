@@ -54,11 +54,14 @@ fallback. The workflow uploads wheels and SHA256SUMS as review artifacts. It
 has read-only repository permissions and no PyPI publishing step or token.
 
 TDR uses public IDC REST directly to resolve the series UIDs or IDC S3 locators
-in the manifest. Queries are bounded and match the current public IDC index.
-TDR checks for complete, unique responses and obtains payloads directly from
-storage. Legacy UID manifests still use NBIA for series IDC does not match.
-Historical-only IDC locators require an updated manifest that points to
-current public data.
+in the manifest. TDR checks the current public index first and queries IDC's
+history index only for unmatched exact S3 locators. A retained revision uses the
+metadata supplied by the history index and a directory ending in its IDC
+series UUID, so it can coexist with the current revision. TDR checks for
+complete, unique responses and obtains payloads directly from storage. A
+locator missing from both indexes or a listed prefix with no objects fails.
+Legacy UID manifests still use NBIA for series the current IDC index does not
+match.
 
 ## Noninteractive contract
 

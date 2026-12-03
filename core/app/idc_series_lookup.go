@@ -43,16 +43,19 @@ type SeriesMetadata struct {
 	AWSBucket             string  `json:"aws_bucket"`
 	CRDCSeriesUUID        string  `json:"crdc_series_uuid"`
 	SourceDOI             string  `json:"source_DOI"`
+	historical            bool
 }
 
 const (
-	idcPublicSQLURL  = "https://api.imaging.datacommons.cancer.gov/v3/sql"
-	idcRESTBatchSize = 200
+	idcPublicSQLURL   = "https://api.imaging.datacommons.cancer.gov/v3/sql"
+	idcRESTBatchSize  = 200
+	idcHistoryColumns = "SeriesInstanceUID,series_aws_url,series_size_MB,collection_id,PatientID,StudyInstanceUID,Modality,aws_bucket,crdc_series_uuid"
 )
 
 var (
-	idcUIDPattern    = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)+$`)
-	idcBucketPattern = regexp.MustCompile(`^idc-open-data(?:-[a-z0-9-]+)?$`)
+	idcUIDPattern        = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)+$`)
+	idcBucketPattern     = regexp.MustCompile(`^idc-open-data(?:-[a-z0-9-]+)?$`)
+	idcSeriesUUIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$`)
 )
 
 type idcSelector struct {
@@ -104,17 +107,27 @@ func loadIDCMetadata(ctx context.Context, client *http.Client, callbacks Callbac
 	callbacks.reportIDCPreparation("Resolving IDC series metadata…")
 	for offset := 0; offset < len(selectors); offset += idcRESTBatchSize {
 		end := min(offset+idcRESTBatchSize, len(selectors))
-		if err := queryIDCScopedREST(ctx, client, sqlURL, selectors[offset:end], metadata, byUID); err != nil {
+		batch := selectors[offset:end]
+		if err := queryIDCScopedREST(ctx, client, sqlURL, batch, false, metadata, byUID); err != nil {
 			return nil, nil, err
+		}
+		var missingLocators []idcSelector
+		for _, selector := range batch {
+			if selector.Kind == "s3_uri" && metadata[selector.Value] == nil {
+				missingLocators = append(missingLocators, selector)
+			}
+		}
+		if len(missingLocators) > 0 {
+			if err := queryIDCScopedREST(ctx, client, sqlURL, missingLocators, true, metadata, byUID); err != nil {
+				return nil, nil, fmt.Errorf("historical IDC series: %w", err)
+			}
 		}
 		callbacks.reportIDCPreparation(fmt.Sprintf("Resolved IDC metadata · %d / %d selectors checked", end, len(selectors)))
 	}
 	return metadata, byUID, nil
 }
 
-func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint string, inputs []idcSelector, metadata map[string]*SeriesMetadata, byUID map[string]string) error {
-	// Resolve current public IDC series only. A history match cannot establish
-	// that a missing current series is still eligible for transfer.
+func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint string, inputs []idcSelector, historical bool, metadata map[string]*SeriesMetadata, byUID map[string]string) error {
 	var conditions []string
 	var params []string
 	for _, key := range []struct{ kind, column string }{{"uid", "SeriesInstanceUID"}, {"s3_uri", "series_aws_url"}} {
@@ -130,12 +143,19 @@ func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint strin
 		}
 	}
 	fields := reflect.TypeFor[SeriesMetadata]()
-	columns := make([]string, fields.NumField())
-	for i := range columns {
-		columns[i] = fields.Field(i).Tag.Get("json")
+	var columns []string
+	for i := 0; i < fields.NumField(); i++ {
+		if field, ok := fields.Field(i).Tag.Lookup("json"); ok {
+			columns = append(columns, field)
+		}
+	}
+	query := "SELECT " + strings.Join(columns, ",") + ` FROM "index" WHERE `
+	if historical {
+		// The same stored revision can span multiple release intervals.
+		query = "SELECT DISTINCT " + idcHistoryColumns + " FROM prior_versions_index WHERE "
 	}
 	request := map[string]any{
-		"sql":      "SELECT " + strings.Join(columns, ",") + ` FROM "index" WHERE ` + strings.Join(conditions, " OR "),
+		"sql":      query + strings.Join(conditions, " OR "),
 		"params":   params,
 		"max_rows": 1000,
 	}
@@ -157,7 +177,7 @@ func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint strin
 	seen := make(map[idcSelector]bool, len(inputs))
 	for _, row := range response.Rows {
 		if row == nil || len(row.SeriesInstanceUID) > 64 || !idcUIDPattern.MatchString(row.SeriesInstanceUID) ||
-			!validIDCStorageURL(row.SeriesAWSURL) {
+			!validIDCStorageURL(row.SeriesAWSURL) || historical && !idcSeriesUUIDPattern.MatchString(row.CRDCSeriesUUID) {
 			return fmt.Errorf("IDC REST returned inconsistent series metadata")
 		}
 		uid := idcSelector{"uid", row.SeriesInstanceUID}
@@ -173,6 +193,7 @@ func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint strin
 				seen[key] = true
 			}
 		}
+		row.historical = historical
 		if previous := metadata[row.SeriesAWSURL]; previous != nil && *previous != *row {
 			return fmt.Errorf("IDC REST returned conflicting metadata for the same series locator")
 		}
