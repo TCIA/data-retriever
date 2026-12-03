@@ -27,14 +27,6 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 	if err != nil || len(paths) != len(cases) {
 		t.Fatalf("all runnable Croissant documents must have a bounded expansion test: %v (%d files)", err, len(paths))
 	}
-	var indexedUIDs []string
-	for _, name := range []string{"4d-lung.csv", "dbt.csv", "cmb-aml-idc.csv"} {
-		uids, err := getSeriesInstanceUIDsFromSpreadsheet(filepath.Join(root, "records", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		indexedUIDs = append(indexedUIDs, uids...)
-	}
 	for name, count := range cases {
 		t.Run(name, func(t *testing.T) {
 			doc, err := readCroissantDocument(filepath.Join(root, name))
@@ -60,6 +52,7 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 				}
 			}
 			inventories := make(map[string][]byte)
+			var indexedUIDs []string
 			for _, object := range objects {
 				name := croissantString(object["name"])
 				body, err := os.ReadFile(filepath.Join(root, "records", name))
@@ -71,6 +64,7 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 					if err != nil || len(series) != 1 {
 						t.Fatalf("%s must contain one series: %v", name, err)
 					}
+					indexedUIDs = append(indexedUIDs, series...)
 				} else {
 					rows, err := csv.NewReader(bytes.NewReader(body)).ReadAll()
 					if err != nil || len(rows) < 2 || len(rows) > 3 {
