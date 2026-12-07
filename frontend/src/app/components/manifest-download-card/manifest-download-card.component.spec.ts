@@ -55,6 +55,24 @@ describe('ManifestDownloadCardComponent', () => {
     };
   }
 
+  it('shows IDC preparation progress before any download is active', () => {
+    const component = createComponent();
+    component.run = createRunState({
+      status: 'initializing',
+      idcPreparation: 'Downloading IDC current index · 4.0 / 74.1 MB',
+    });
+
+    expect(component.statusLabel).toBe('Preparing metadata');
+    expect(component.showTransferSpinner).toBeTrue();
+    expect(component.transferStatusText).toBe('Downloading IDC current index · 4.0 / 74.1 MB');
+
+    component.run.idcPreparation = 'Matching IDC current index · 8192 / 1044191 rows';
+    expect(component.transferStatusText).toContain('8192');
+    component.run.isPaused = true;
+    expect(component.showTransferSpinner).toBeFalse();
+    expect(component.transferStatusText).toBe('');
+  });
+
   it('shows Open Folder when all series are completed', () => {
     const component = createComponent();
     component.run = createRunState();
@@ -197,7 +215,7 @@ describe('ManifestDownloadCardComponent', () => {
     expect(component.statusLabel).toBe('Downloading');
   });
 
-  it('shows Finalizing while all series succeeded but the run has not signaled done', () => {
+  it('shows Finalizing only while the backend is writing dataset references', () => {
     const component = createComponent();
     component.run = createRunState({
       status: 'running',
@@ -213,6 +231,10 @@ describe('ManifestDownloadCardComponent', () => {
       },
     });
 
+    expect(component.isFinalizing).toBeFalse();
+    expect(component.statusLabel).toBe('Finishing download');
+
+    component.run = { ...component.run, referencesFinalizing: true };
     expect(component.isFinalizing).toBeTrue();
     expect(component.isFullyDone).toBeFalse();
     expect(component.statusLabel).toBe('Finalizing');

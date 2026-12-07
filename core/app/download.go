@@ -1026,6 +1026,10 @@ func (info *FileInfo) DcimFiles(output string, options *Options) string {
 
 // NeedsDownload checks if files need to be downloaded
 func (info *FileInfo) NeedsDownload(output string, force bool, noDecompress bool, options *Options) bool {
+	if info.S5cmdManifestPath != "" {
+		// Check the exact revision's remote objects before reusing local files.
+		return true
+	}
 	if force {
 		logger.Debugf("Force flag set, will re-download %s", info.SeriesInstanceUID)
 		return true
@@ -1618,6 +1622,9 @@ func (info *FileInfo) downloadFromS3(
 				objects = append(objects, s3Object{key: *obj.Key, size: size})
 			}
 		}
+		if len(objects) == 0 {
+			return fmt.Errorf("no objects remain at s3://%s/%s", bucket, key)
+		}
 
 		downloader := manager.NewDownloader(client, func(d *manager.Downloader) {
 			d.PartSize = 10 * 1024 * 1024
@@ -1829,7 +1836,7 @@ func parseS3URL(s string) (bucket string, key string, isWildcard bool, err error
 
 	if strings.HasSuffix(key, "/*") {
 		isWildcard = true
-		key = strings.TrimSuffix(key, "/*")
+		key = strings.TrimSuffix(key, "*")
 	}
 
 	return bucket, key, isWildcard, nil

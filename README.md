@@ -305,7 +305,7 @@ wails build --platform darwin/universal -ldflags "-X main.version=$(git describe
 | Series stuck at 0% | Network timeout | Increase max retries, check proxy settings |
 | MD5 validation failed | Corrupted download | Delete the series folder and re-run |
 | App won't open `.tcia` files | File association not set | Right-click the file → Open With → select the app |
-| `parquet init failed` on startup | First launch, parquet index download failed | Check network; the app still works, IDC downloads may not resolve |
+| Scoped IDC lookup unavailable | TDR could not resolve the requested series | Check that `api.imaging.datacommons.cancer.gov` is reachable, then retry |
 | Croissant manifest fails to decode | Invalid JSON-LD shape or no actionable rows | Validate JSON syntax and ensure rows include supported `data file` or `manifest` download URLs |
 | Spreadsheet parse fails due to one malformed row | CSV/TSV row has an extra trailing delimiter | Retry with the latest build, which tolerates ragged rows such as a one-off trailing comma/tab |
 

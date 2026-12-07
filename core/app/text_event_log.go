@@ -224,9 +224,18 @@ func (l *TextEventLogger) handleStreamLine(raw string, source string) {
 		}
 
 		now := time.Now()
-		if strings.HasPrefix(trimmed, "Downloading ") {
+		if strings.HasPrefix(trimmed, "Downloading ") ||
+			trimmed == "Preparing dataset references..." ||
+			strings.HasPrefix(trimmed, "Saved dataset references to ") {
 			l.mu.Lock()
 			l.writeLineLocked(now, "INFO", "run", "run", trimmed, map[string]string{"source": source})
+			l.mu.Unlock()
+			continue
+		}
+
+		if strings.HasPrefix(trimmed, "Could not save dataset references:") {
+			l.mu.Lock()
+			l.writeLineLocked(now, "WARN", "run", "run", trimmed, map[string]string{"source": source})
 			l.mu.Unlock()
 			continue
 		}
