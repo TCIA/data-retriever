@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestReferencesLookupFailureIsVisibleWithoutFailingRun(t *testing.T) {
@@ -128,6 +129,29 @@ func TestReferenceDOIFallsBackToStandardNegotiation(t *testing.T) {
 	bib, err := fetchReferenceDOIFormat(context.Background(), client, "https://data.crosscite.org/", "10.1234/paper", "application/x-bibtex")
 	if err != nil || !strings.HasPrefix(bib, "@article") || strings.Join(hosts, ",") != "data.crosscite.org,doi.org" {
 		t.Fatalf("fallback failed: %v %v %s", err, hosts, bib)
+	}
+}
+
+func TestReferenceTimeoutLeavesTimeForDOIFallback(t *testing.T) {
+	attempts := 0
+	client := &http.Client{Transport: referenceRoundTripper(func(req *http.Request) (*http.Response, error) {
+		attempts++
+		deadline, ok := req.Context().Deadline()
+		if !ok || time.Until(deadline) > referenceFormatRequestTimeout {
+			t.Fatal("citation attempt has no separate deadline")
+		}
+		if req.URL.Host == "data.crosscite.org" {
+			return nil, context.DeadlineExceeded
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader("Reference for dataset.")),
+			Header:     make(http.Header),
+		}, nil
+	})}
+	citation, err := fetchReferenceDOIFormat(context.Background(), client, "https://data.crosscite.org/", "10.1234/study", referenceAPAFormat)
+	if err != nil || citation != "Reference for dataset." || attempts != 2 {
+		t.Fatalf("APA fallback failed after timeout: citation %q, attempts %d, error %v", citation, attempts, err)
 	}
 }
 

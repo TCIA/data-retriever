@@ -71,7 +71,9 @@ func storeReferenceCitation(base, doi, citation, bib string) {
 // looks up in crosscite.org at once; referenceCitationTimeout uses the same
 // figure so the budget it hands out actually covers that many lookup rounds.
 const referenceCitationConcurrency = 4
+const referenceAPAFormat = "text/x-bibliography; style=apa"
 const referenceBibTeXFormat = "application/x-bibtex"
+const referenceFormatRequestTimeout = 5 * time.Second
 
 // referenceCitationTimeout sizes the lookup budget to the actual amount of
 // work: one crosscite.org round trip (citation + BibTeX) per unique DOI,
@@ -143,9 +145,16 @@ func resolveReferenceCitations(ctx context.Context, client *http.Client, base st
 			if !hasCache {
 				// Cache only DOI-service metadata. A manifest's supplied/versioned
 				// citation must never leak into another manifest through this cache.
-				citation, _ = fetchReferenceDOIFormat(ctx, client, base, doi, "text/x-bibliography; style=apa")
+				var citationErr, bibErr error
+				citation, citationErr = fetchReferenceDOIFormat(ctx, client, base, doi, referenceAPAFormat)
 				citation = referenceHTMLText(citation)
-				bib, _ = fetchReferenceDOIFormat(ctx, client, base, doi, referenceBibTeXFormat)
+				bib, bibErr = fetchReferenceDOIFormat(ctx, client, base, doi, referenceBibTeXFormat)
+				if citationErr != nil {
+					logger.Warnf("APA lookup failed for DOI %s: %v", doi, citationErr)
+				}
+				if bibErr != nil {
+					logger.Warnf("BibTeX lookup failed for DOI %s: %v", doi, bibErr)
+				}
 				if bib != "" {
 					comma := strings.Index(bib, ",")
 					brace := strings.Index(bib, "{")
@@ -207,6 +216,9 @@ func fetchReferenceDOIFormat(ctx context.Context, client *http.Client, base, doi
 }
 
 func fetchReferenceFormat(ctx context.Context, client *http.Client, url, accept, doi string) (string, error) {
+	// A stalled response must leave time for the fallback and the other format.
+	ctx, cancel := context.WithTimeout(ctx, referenceFormatRequestTimeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
