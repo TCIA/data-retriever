@@ -215,7 +215,7 @@ describe('ManifestDownloadCardComponent', () => {
     expect(component.statusLabel).toBe('Downloading');
   });
 
-  it('shows Finalizing while all series succeeded but the run has not signaled done', () => {
+  it('shows Finalizing only while the backend is writing dataset references', () => {
     const component = createComponent();
     component.run = createRunState({
       status: 'running',
@@ -231,6 +231,10 @@ describe('ManifestDownloadCardComponent', () => {
       },
     });
 
+    expect(component.isFinalizing).toBeFalse();
+    expect(component.statusLabel).toBe('Finishing download');
+
+    component.run = { ...component.run, referencesFinalizing: true };
     expect(component.isFinalizing).toBeTrue();
     expect(component.isFullyDone).toBeFalse();
     expect(component.statusLabel).toBe('Finalizing');

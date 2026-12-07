@@ -42,5 +42,6 @@ export interface RunState {
   bytesPerSecond?: number;
   errorMessage?: string;
   idcPreparation?: string;
+  referencesFinalizing?: boolean;
   runOptions: RunOptions;
 }

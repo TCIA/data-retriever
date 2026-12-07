@@ -71,6 +71,7 @@ interface RunInternal {
   bytesPerSecond?: number;
   errorMessage?: string;
   idcPreparation?: string;
+  referencesFinalizing?: boolean;
   runOptions: RunOptions;
 }
 
@@ -100,6 +101,7 @@ export class DownloadStatusService implements OnDestroy {
   private unsubscribeCliFinished?: () => void;
   private unsubscribeManifestLog?: () => void;
   private unsubscribeIDCPreparation?: () => void;
+  private unsubscribeReferencesFinalizing?: () => void;
   private queuedPublish?: ReturnType<typeof setTimeout>;
   private readonly queuedRuns = new Set<RunInternal>();
   private unsubscribeSeriesTotalKnown?: () => void;
@@ -299,6 +301,15 @@ export class DownloadStatusService implements OnDestroy {
         const run = this.resolveRun(runId);
         if (!run) return;
         run.idcPreparation = message || undefined;
+        this.publishRun(run);
+      });
+    });
+
+    this.unsubscribeReferencesFinalizing = EventsOn('references-finalizing', (runId: string, active: boolean) => {
+      this.ngZone.run(() => {
+        const run = this.resolveRun(runId);
+        if (!run) return;
+        run.referencesFinalizing = active;
         this.publishRun(run);
       });
     });
@@ -659,6 +670,7 @@ export class DownloadStatusService implements OnDestroy {
       bytesPerSecond: run.bytesPerSecond,
       errorMessage: run.errorMessage,
       idcPreparation: run.idcPreparation,
+      referencesFinalizing: run.referencesFinalizing,
       runOptions: run.runOptions,
     };
   }
@@ -1010,6 +1022,7 @@ export class DownloadStatusService implements OnDestroy {
       this.unsubscribeCliFinished,
       this.unsubscribeManifestLog,
       this.unsubscribeIDCPreparation,
+      this.unsubscribeReferencesFinalizing,
       this.unsubscribeSeriesTotalKnown,
     ];
     for (const fn of unsubs) {
@@ -1018,7 +1031,7 @@ export class DownloadStatusService implements OnDestroy {
     const events = [
       'download-series-event', 'manifest-series-metadata',
       'manifest-paused', 'manifest-resumed', 'cli-error', 'cli-finished',
-      'manifest-log', 'series-total-known', 'idc-preparation',
+      'manifest-log', 'series-total-known', 'idc-preparation', 'references-finalizing',
     ];
     for (const ev of events) {
       try { EventsOff(ev); } catch { /* ignore */ }

@@ -95,6 +95,18 @@ describe('DownloadStatusService pause/resume races', () => {
     expect(run.status).not.toBe('done');
   });
 
+  it('tracks the reference export phase on the run reported by the backend', () => {
+    service.beginRun(1n, '/tmp/input-1.tcia', '/tmp/output', defaultOptions);
+    service.beginRun(2n, '/tmp/input-2.tcia', '/tmp/output', defaultOptions);
+
+    emit('references-finalizing', '2', true);
+    expect(getRun(1n).referencesFinalizing).toBeUndefined();
+    expect(getRun(2n).referencesFinalizing).toBeTrue();
+
+    emit('references-finalizing', '2', false);
+    expect(getRun(2n).referencesFinalizing).toBeFalse();
+  });
+
   it('resets stale done state and terminal series when resumed', () => {
     service.beginRun(1n, '/tmp/input.tcia', '/tmp/output', defaultOptions);
 

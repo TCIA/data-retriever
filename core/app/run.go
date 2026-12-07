@@ -468,7 +468,11 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 		}
 	}
 	defer func() {
-		callbacks.emitStdout("Preparing dataset references...\n")
+		if ctx.Err() == nil {
+			callbacks.emitEvent("references-finalizing", true)
+			defer callbacks.emitEvent("references-finalizing", false)
+			callbacks.emitStdout("Preparing dataset references...\n")
+		}
 		referenceErr := runErr
 		if referenceErr == nil && result != nil && result.Failed > 0 {
 			referenceErr = fmt.Errorf("download failures")

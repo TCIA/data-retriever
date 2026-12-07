@@ -144,14 +144,8 @@ export class ManifestDownloadCardComponent implements OnInit, OnChanges, OnDestr
     return ['done', 'error', 'cancelled'].includes(this.run?.status ?? '');
   }
 
-  /**
-   * Every series has reached a terminal per-series outcome, but the backend
-   * run hasn't signaled completion yet — it's still writing dataset
-   * references (WordPress/DOI citation lookups), which can take a while.
-   * Without this, the card looked identical to a frozen 99% download.
-   */
   get isFinalizing(): boolean {
-    return this.isCompleted && !this.isTerminal;
+    return !!this.run?.referencesFinalizing && !this.isPaused && !this.isTerminal;
   }
 
   /** True completion: every series finished AND the backend run itself
@@ -339,19 +333,19 @@ export class ManifestDownloadCardComponent implements OnInit, OnChanges, OnDestr
 
   get statusLabel(): string {
     const status = this.run?.status;
-    if (status === 'initializing' && !this.isPaused) return this.run?.idcPreparation ? 'Preparing metadata' : 'Initializing';
     if (status === 'cancelled') return 'Cancelled';
     if (status === 'error') return 'Error';
 
     // Pause-induced cancellation can briefly set status to done before
     // paused state is fully reflected in the UI.
     if (this.isPaused) return 'Paused';
+    if (this.isFinalizing) return 'Finalizing';
+    if (status === 'initializing') return this.run?.idcPreparation ? 'Preparing metadata' : 'Initializing';
 
     const active = this.run?.overview?.active ?? 0;
     if (active > 0) return 'Downloading';
-    if (this.isFinalizing) return 'Finalizing';
-
-    if (this.isCompleted) return this.hasFailedSeries ? 'Check error log and/or click to retry' : 'Completed';
+    if (this.isFullyDone) return this.hasFailedSeries ? 'Check error log and/or click to retry' : 'Completed';
+    if (this.isCompleted) return 'Finishing download';
     return 'Queued';
   }
 
