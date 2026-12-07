@@ -24,9 +24,9 @@ func TestContentURLDownloadsFromCSVAndCroissant(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/manifest.csv":
-			fmt.Fprint(w, manifest)
+			_, _ = fmt.Fprint(w, manifest)
 		case "/a/scan.dcm", "/b/scan.dcm":
-			fmt.Fprint(w, r.URL.Path)
+			_, _ = fmt.Fprint(w, r.URL.Path)
 		default:
 			http.NotFound(w, r)
 		}

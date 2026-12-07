@@ -164,7 +164,7 @@ func WriteAllMetadataToCSV(files []*FileInfo, outPath string) error {
 		row := []string{}
 		for _, i := range activeIndices {
 			field := v.Field(i)
-			if field.Kind() == reflect.String && !(i == seriesUIDIndex && itemIDs[file] != "") {
+			if field.Kind() == reflect.String && (i != seriesUIDIndex || itemIDs[file] == "") {
 				row = append(row, field.String())
 			} else {
 				row = append(row, "")
