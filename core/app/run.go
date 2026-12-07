@@ -1321,25 +1321,29 @@ func MergeCompletionStatus(outDir string) error {
 		return fmt.Errorf("metadata CSV is empty")
 	}
 
-	// Find SeriesInstanceUID column
 	header := records[0]
-	uidCol := -1
+	uidCol, itemIDCol := -1, -1
 	for i, h := range header {
-		if h == "SeriesInstanceUID" {
+		switch h {
+		case "SeriesInstanceUID":
 			uidCol = i
-			break
+		case downloadItemIDColumn:
+			itemIDCol = i
 		}
 	}
-	if uidCol == -1 {
-		return fmt.Errorf("SeriesInstanceUID column not found in metadata CSV")
+	if uidCol == -1 && itemIDCol == -1 {
+		return fmt.Errorf("neither SeriesInstanceUID nor %s found in metadata CSV", downloadItemIDColumn)
 	}
 
 	// Add completion_status column to header and rows
 	records[0] = append(header, "completion_status")
 	for i, row := range records[1:] {
 		uid := ""
-		if len(row) > uidCol {
+		if uidCol >= 0 {
 			uid = row[uidCol]
+		}
+		if uid == "" && itemIDCol >= 0 {
+			uid = row[itemIDCol]
 		}
 		records[i+1] = append(row, statusMap[uid]) // empty string if not found
 	}
