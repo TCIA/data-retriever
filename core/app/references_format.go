@@ -34,6 +34,19 @@ func referenceCitationTargets(entries []*datasetReference) ([]*datasetReference,
 	return targets, related
 }
 
+func citationHasDOILink(citation, doi string) bool {
+	for _, field := range strings.Fields(citation) {
+		link := strings.TrimLeft(field, "([<")
+		if !strings.HasPrefix(strings.ToLower(link), "http") {
+			continue
+		}
+		if normalizeDatasetDOI(link) == doi || normalizeDatasetDOI(strings.TrimRight(link, ".,;)]>")) == doi {
+			return true
+		}
+	}
+	return false
+}
+
 func formatReferences(manifest, outcome string, entries []*datasetReference, warnings []string) (string, string) {
 	var text, bib strings.Builder
 	fmt.Fprintf(&text, "Dataset references\nManifest: %s\nRun: %s\n\nAll datasets identified in the manifest are included. Selection and transfer results do not establish research use. Cite the datasets you actually used.\nCitation versions describe citation metadata; downloaded file versions have not been independently verified.\n\n", manifest, outcome)
@@ -60,7 +73,7 @@ func formatReferences(manifest, outcome string, entries []*datasetReference, war
 		if entry.UnresolvedLocator != nil {
 			fmt.Fprintf(&text, "Unresolved file: %s\n", entry.UnresolvedLocator.Value)
 		}
-		if entry.DOI != "" {
+		if entry.DOI != "" && !citationHasDOILink(entry.Citation, entry.DOI) {
 			fmt.Fprintf(&text, "DOI: https://doi.org/%s\n", entry.DOI)
 		}
 		if entry.URL != "" {
@@ -70,6 +83,8 @@ func formatReferences(manifest, outcome string, entries []*datasetReference, war
 			fmt.Fprintf(&text, "\n%s\n\n", entry.Citation)
 		} else if entry.URL != "" {
 			text.WriteString("\nCitation unresolved; consult the dataset page above.\n\n")
+		} else if entry.DOI != "" {
+			text.WriteString("\nCitation unresolved; follow the DOI above.\n\n")
 		} else {
 			text.WriteString("\nCitation unresolved; find the dataset at https://www.cancerimagingarchive.net/.\n\n")
 		}
@@ -99,7 +114,9 @@ func formatReferences(manifest, outcome string, entries []*datasetReference, war
 					fmt.Fprintln(&text, notice.Citation)
 				}
 				if notice.DOI != "" {
-					fmt.Fprintf(&text, "DOI: https://doi.org/%s\n", notice.DOI)
+					if !citationHasDOILink(notice.Citation, notice.DOI) {
+						fmt.Fprintf(&text, "DOI: https://doi.org/%s\n", notice.DOI)
+					}
 					if notice.Resolution != "" {
 						fmt.Fprintf(&text, "Citation metadata: %s\n", notice.Resolution)
 					}

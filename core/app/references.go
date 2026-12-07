@@ -85,6 +85,9 @@ func (r *citationRun) add(name, doi, url, citation, selection, uid, downloadID s
 // addReference is used under the run lock, including while applying resolver results.
 func (r *citationRun) addReference(name, doi, url, citation, selection, uid, downloadID string) *datasetReference {
 	doi = normalizeDatasetDOI(doi)
+	if doi != "" && normalizeDatasetDOI(url) == doi {
+		url = ""
+	}
 	key := "doi:" + doi
 	if doi == "" {
 		key = "unresolved:" + normalize(name) + ":" + downloadID + ":" + url

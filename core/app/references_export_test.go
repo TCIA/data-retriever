@@ -117,15 +117,49 @@ func TestReferenceDOIFallsBackToStandardNegotiation(t *testing.T) {
 		if req.Header.Get("Accept") != "application/x-bibtex" {
 			t.Fatal("lost content negotiation")
 		}
-		status, body := 404, "Not found"
+		status, body := 200, "Citation in a different format"
 		if req.URL.Host == "doi.org" {
 			status, body = 200, "@article{paper,doi={10.1234/paper}}"
+		} else if req.URL.Path != "/application/x-bibtex/10.1234/paper" {
+			t.Fatalf("unexpected BibTeX endpoint: %s", req.URL)
 		}
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})}
 	bib, err := fetchReferenceDOIFormat(context.Background(), client, "https://data.crosscite.org/", "10.1234/paper", "application/x-bibtex")
 	if err != nil || !strings.HasPrefix(bib, "@article") || strings.Join(hosts, ",") != "data.crosscite.org,doi.org" {
 		t.Fatalf("fallback failed: %v %v %s", err, hosts, bib)
+	}
+}
+
+func TestReferenceExportKeepsDOIOnceInTextAndDistinctPageLinks(t *testing.T) {
+	const doi = "10.1234/study"
+	const citation = "Author. Study. https://doi.org/10.1234/STUDY."
+	const page = "https://example.org/study/"
+	run := newCitationRun(&Options{Input: "study.tcia"}, nil)
+	run.add("Study", doi, "https://doi.org/"+doi, citation, "Selected", "first", "")
+	run.add("Study", doi, page, "", "Selected", "second", "")
+	run.add("Other", "10.1234/other", "https://doi.org/10.1234/other", "Author. Other.", "Selected", "third", "")
+
+	root := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := run.write(ctx, root, nil); err != nil {
+		t.Fatal(err)
+	}
+	entries := readReferenceReport(t, root, run.input)
+	if len(entries) != 2 || entries[0].DOI != "10.1234/other" || entries[0].URL != "" ||
+		entries[1].DOI != doi || entries[1].URL != page {
+		t.Fatalf("unexpected structured references: %+v", entries)
+	}
+	body, err := os.ReadFile(filepath.Join(referenceDirectory(root, run.input), "references.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(body)
+	if strings.Count(strings.ToLower(text), "https://doi.org/"+doi) != 1 ||
+		!strings.Contains(text, citation) || !strings.Contains(text, "Dataset page: "+page) ||
+		!strings.Contains(text, "DOI: https://doi.org/10.1234/other") {
+		t.Fatalf("unexpected formatted references:\n%s", text)
 	}
 }
 

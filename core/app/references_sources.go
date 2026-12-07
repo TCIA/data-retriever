@@ -71,6 +71,7 @@ func storeReferenceCitation(base, doi, citation, bib string) {
 // looks up in crosscite.org at once; referenceCitationTimeout uses the same
 // figure so the budget it hands out actually covers that many lookup rounds.
 const referenceCitationConcurrency = 4
+const referenceBibTeXFormat = "application/x-bibtex"
 
 // referenceCitationTimeout sizes the lookup budget to the actual amount of
 // work: one crosscite.org round trip (citation + BibTeX) per unique DOI,
@@ -144,12 +145,7 @@ func resolveReferenceCitations(ctx context.Context, client *http.Client, base st
 				// citation must never leak into another manifest through this cache.
 				citation, _ = fetchReferenceDOIFormat(ctx, client, base, doi, "text/x-bibliography; style=apa")
 				citation = referenceHTMLText(citation)
-				var err error
-				bib, err = fetchReferenceDOIFormat(ctx, client, base, doi, "application/x-bibtex")
-				match := referenceBibDOI.FindStringSubmatch(bib)
-				if err != nil || !strings.HasPrefix(strings.TrimSpace(bib), "@") || len(match) != 2 || normalizeDatasetDOI(match[1]) != doi {
-					bib = ""
-				}
+				bib, _ = fetchReferenceDOIFormat(ctx, client, base, doi, referenceBibTeXFormat)
 				if bib != "" {
 					comma := strings.Index(bib, ",")
 					brace := strings.Index(bib, "{")
@@ -197,14 +193,20 @@ var referenceBibDOI = regexp.MustCompile(`(?i)\bdoi\s*=\s*[{"]([^}"]+)[}"]`)
 // DataCite's formatter does not cover every publisher. Standard DOI content
 // negotiation also handles Crossref papers linked from TCIA dataset pages.
 func fetchReferenceDOIFormat(ctx context.Context, client *http.Client, base, doi, accept string) (string, error) {
-	value, err := fetchReferenceFormat(ctx, client, base+doi, accept)
-	if err != nil && base == "https://data.crosscite.org/" && ctx.Err() == nil {
-		return fetchReferenceFormat(ctx, client, "https://doi.org/"+doi, accept)
+	isCrosscite := base == "https://data.crosscite.org/"
+	endpoint := base + doi
+	if isCrosscite && accept == referenceBibTeXFormat {
+		// Name the requested format in the path as well as the Accept header.
+		endpoint = base + referenceBibTeXFormat + "/" + doi
+	}
+	value, err := fetchReferenceFormat(ctx, client, endpoint, accept, doi)
+	if err != nil && isCrosscite && ctx.Err() == nil {
+		return fetchReferenceFormat(ctx, client, "https://doi.org/"+doi, accept, doi)
 	}
 	return value, err
 }
 
-func fetchReferenceFormat(ctx context.Context, client *http.Client, url, accept string) (string, error) {
+func fetchReferenceFormat(ctx context.Context, client *http.Client, url, accept, doi string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
@@ -225,6 +227,12 @@ func fetchReferenceFormat(ctx context.Context, client *http.Client, url, accept 
 	text := strings.TrimSpace(string(body))
 	if len(body) > 1<<20 || text == "" || strings.HasPrefix(text, "<") {
 		return "", fmt.Errorf("invalid DOI citation response")
+	}
+	if accept == referenceBibTeXFormat {
+		match := referenceBibDOI.FindStringSubmatch(text)
+		if !strings.HasPrefix(text, "@") || len(match) != 2 || normalizeDatasetDOI(match[1]) != doi {
+			return "", fmt.Errorf("invalid BibTeX response for DOI %s", doi)
+		}
 	}
 	return text, nil
 }

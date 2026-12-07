@@ -337,7 +337,7 @@ func applyReferenceIdentity(entry *datasetReference, match referenceResolverMatc
 	if match.Name != "" {
 		entry.Name = match.Name
 	}
-	if page := safeMetadataURL(match.Page); page != "" {
+	if page := safeMetadataURL(match.Page); page != "" && normalizeDatasetDOI(page) != entry.DOI {
 		entry.URL = page
 	}
 	entry.IdentityResolution = resolution
