@@ -5,6 +5,9 @@ Python script, notebook, or terminal. The package includes the command-line
 retriever and uses the same transfer engine as the desktop app. It runs without
 a desktop session and has no Python runtime dependencies.
 
+Visit the [TCIA Data Retriever page](https://www.cancerimagingarchive.net/tcia-data-retriever/)
+for desktop downloads and help.
+
 ## Install
 
 The package requires Python 3.10 or later. Wheels are available for Windows
