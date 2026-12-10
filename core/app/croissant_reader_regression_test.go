@@ -148,7 +148,7 @@ func TestCroissantNestedFileIdentityPreservesDICOMSeries(t *testing.T) {
 		{SeriesInstanceUID: "1.2.3", DownloadURL: "s3://bucket/series", S5cmdManifestPath: "/local/series"},
 		{SeriesInstanceUID: "1.2.3", DownloadURL: "s3://bucket/series"},
 	} {
-		setCroissantNestedFileIdentity(file)
+		setDirectFileIdentity(file)
 		if file.SeriesInstanceUID != "1.2.3" {
 			t.Fatalf("changed DICOM series identity: %+v", file)
 		}
