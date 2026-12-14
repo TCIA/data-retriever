@@ -34,6 +34,7 @@ type Options struct {
 	idcRESTURL            string
 	metadataResolver      *downloadMetadataResolver
 	references            *citationRun
+	idcVersions           *idcVersionReport
 	Input                 string
 	Output                string
 	Proxy                 string

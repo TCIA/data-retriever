@@ -1628,6 +1628,25 @@ func (info *FileInfo) downloadFromS3(
 			return fmt.Errorf("no objects remain at s3://%s/%s", bucket, key)
 		}
 
+		// An IDC series folder can hold files from an earlier version of the
+		// same series. Set those aside before syncing so the folder ends up
+		// holding exactly the current version.
+		if info.S5cmdManifestPath != "" && filepath.Clean(targetDir) == filepath.Clean(info.S5cmdManifestPath) {
+			current := make(map[string]struct{}, len(objects))
+			for _, obj := range objects {
+				current[filepath.Base(obj.key)] = struct{}{}
+			}
+			movedTo, moved, err := moveSupersededIDCFiles(targetDir, current, time.Now())
+			if err != nil {
+				return fmt.Errorf("could not set aside files from an earlier IDC version of series %s: %w", info.SeriesInstanceUID, err)
+			}
+			if moved > 0 {
+				options.idcVersions.record(fmt.Sprintf(
+					"IDC has updated series %s since it was last downloaded: moved %d files from the earlier version to %s; downloading the current version from %s",
+					info.SeriesInstanceUID, moved, movedTo, info.DownloadURL), moved)
+			}
+		}
+
 		downloader := manager.NewDownloader(client, func(d *manager.Downloader) {
 			d.PartSize = 10 * 1024 * 1024
 			d.Concurrency = 16

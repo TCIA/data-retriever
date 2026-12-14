@@ -460,6 +460,13 @@ func Run(ctx context.Context, options *Options, callbacks Callbacks) (result *Su
 	}
 	references := newCitationRun(options, client)
 	options.references = references
+	idcVersions := &idcVersionReport{emit: func(line string) { callbacks.emitStdout(line + "\n") }}
+	options.idcVersions = idcVersions
+	defer func() {
+		if line := idcVersions.summary(); line != "" {
+			callbacks.emitStdout(line + "\n")
+		}
+	}()
 	originalSeriesCallback := callbacks.Series
 	callbacks.Series = func(event SeriesEvent) {
 		references.recordEvent(event)
