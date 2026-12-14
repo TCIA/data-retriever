@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"encoding/csv"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -164,7 +166,55 @@ func TestRunDirectSpreadsheetWritesMergedMetadata(t *testing.T) {
 	if !strings.Contains(string(content), "completion_status") || !strings.Contains(string(content), StatusSuccess) {
 		t.Fatalf("metadata CSV does not contain successful completion status:\n%s", content)
 	}
+	rows, err := csv.NewReader(strings.NewReader(string(content))).ReadAll()
+	if err != nil || len(rows) != 2 || slices.Contains(rows[0], "SeriesInstanceUID") || !slices.Contains(rows[0], downloadItemIDColumn) {
+		t.Fatalf("direct URL metadata labeled as a DICOM series: %q (%v)", rows, err)
+	}
 	if _, err := os.Stat(filepath.Join(outputDir, "metadata", "completion_status.csv")); !os.IsNotExist(err) {
 		t.Fatalf("completion status sidecar should be removed after merge, err=%v", err)
+	}
+}
+
+func TestMixedDownloadMetadataKeepsSeriesUIDsAndFileIDsSeparate(t *testing.T) {
+	root := t.TempDir()
+	metadataDir := filepath.Join(root, "metadata")
+	if err := os.Mkdir(metadataDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	metaPath := filepath.Join(metadataDir, "metadata.csv")
+	files := []*FileInfo{
+		{SeriesInstanceUID: "image_189", DownloadURL: "https://example.org/image_189.tif"},
+		{SeriesInstanceUID: "1.2.3"},
+		{SeriesInstanceUID: "obj-456", DRSURI: "drs://example.org/obj-456"},
+	}
+	if err := WriteAllMetadataToCSV(files, metaPath); err != nil {
+		t.Fatal(err)
+	}
+	status := "SeriesInstanceUID,completion_status\n1.2.3,success\nobj-456,incomplete\nimage_189,success\n"
+	if err := os.WriteFile(filepath.Join(metadataDir, "completion_status.csv"), []byte(status), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := MergeCompletionStatus(root); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(metaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := csv.NewReader(strings.NewReader(string(body))).ReadAll()
+	if err != nil || len(rows) != 4 {
+		t.Fatalf("unexpected metadata CSV: %q (%v)", rows, err)
+	}
+	uid := slices.Index(rows[0], "SeriesInstanceUID")
+	item := slices.Index(rows[0], downloadItemIDColumn)
+	completion := slices.Index(rows[0], "completion_status")
+	if uid < 0 || item < 0 || completion < 0 {
+		t.Fatalf("missing identifier or status columns: %q", rows[0])
+	}
+	want := [][3]string{{"", "image_189", "success"}, {"1.2.3", "", "success"}, {"", "obj-456", "incomplete"}}
+	for i, row := range rows[1:] {
+		if got := [3]string{row[uid], row[item], row[completion]}; got != want[i] {
+			t.Errorf("row %d identifiers and status: got %q, want %q", i+1, got, want[i])
+		}
 	}
 }

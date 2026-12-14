@@ -353,7 +353,10 @@ func loadS5cmdSeriesMapFromCSVs(outputDir string) (map[string]string, error) {
 			}
 		}
 
-		if uriIndex == -1 || uidIndex == -1 {
+		if uriIndex == -1 {
+			continue // Ordinary download metadata has no IDC locators.
+		}
+		if uidIndex == -1 {
 			logger.Warnf("Could not find required columns in %s", filePath)
 			continue
 		}

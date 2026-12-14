@@ -2,13 +2,14 @@ package app
 
 import (
 	"archive/tar"
-	"encoding/json"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 
 	"github.com/rs/zerolog/log"
 )
@@ -83,14 +84,21 @@ func copyFile(src, dst string) error {
 	return out.Close()
 }
 
+const downloadItemIDColumn = "DownloadItemID"
+
 func WriteAllMetadataToCSV(files []*FileInfo, outPath string) error {
 	if len(files) == 0 {
 		return nil
 	}
 
+	itemIDs := make(map[*FileInfo]string)
 	for _, file := range files {
+		source := file.downloadSourceLabel()
 		if file.DownloadSource == "" {
-			file.DownloadSource = file.downloadSourceLabel()
+			file.DownloadSource = source
+		}
+		if file.SeriesInstanceUID != "" && (source == "Direct URL" || strings.HasPrefix(source, "DRS")) {
+			itemIDs[file] = file.SeriesInstanceUID
 		}
 	}
 
@@ -107,12 +115,17 @@ func WriteAllMetadataToCSV(files []*FileInfo, outPath string) error {
 	// Build header from struct tags
 	fileType := reflect.TypeOf(FileInfo{})
 	numFields := fileType.NumField()
+	seriesUIDField, _ := fileType.FieldByName("SeriesInstanceUID")
+	seriesUIDIndex := seriesUIDField.Index[0]
 
 	// First pass: determine which columns have at least one non-empty value
 	nonEmpty := make([]bool, numFields)
 	for _, file := range files {
 		v := reflect.ValueOf(file).Elem()
 		for i := 0; i < numFields; i++ {
+			if i == seriesUIDIndex && itemIDs[file] != "" {
+				continue
+			}
 			if !nonEmpty[i] {
 				field := v.Field(i)
 				if field.Kind() == reflect.String && field.String() != "" {
@@ -136,6 +149,9 @@ func WriteAllMetadataToCSV(files []*FileInfo, outPath string) error {
 			activeIndices = append(activeIndices, i)
 		}
 	}
+	if len(itemIDs) > 0 {
+		header = append(header, downloadItemIDColumn)
+	}
 
 	// Write header
 	if err := writer.Write(header); err != nil {
@@ -148,11 +164,14 @@ func WriteAllMetadataToCSV(files []*FileInfo, outPath string) error {
 		row := []string{}
 		for _, i := range activeIndices {
 			field := v.Field(i)
-			if field.Kind() == reflect.String {
+			if field.Kind() == reflect.String && (i != seriesUIDIndex || itemIDs[file] == "") {
 				row = append(row, field.String())
 			} else {
 				row = append(row, "")
 			}
+		}
+		if len(itemIDs) > 0 {
+			row = append(row, itemIDs[file])
 		}
 		if err := writer.Write(row); err != nil {
 			return err

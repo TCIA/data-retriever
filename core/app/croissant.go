@@ -219,7 +219,7 @@ func decodeCroissant(ctx context.Context, filePath string, client *http.Client, 
 				continue
 			}
 			for _, file := range nestedFiles {
-				setCroissantNestedFileIdentity(file)
+				setDirectFileIdentity(file)
 				applyCroissantFileMetadata(file, dataset, row)
 			}
 			files = append(files, nestedFiles...)
@@ -815,10 +815,10 @@ func applyCroissantFileMetadata(file *FileInfo, dataset croissantDatasetInfo, ro
 }
 
 // Spreadsheet HTTP/DRS rows use the filename stem as a synthetic series ID.
-// Distinct files can share that stem, so give nested file jobs a stable identity
+// Distinct files can share that stem, so give file-level jobs a stable identity
 // from the full locator before deduplication, output paths and completion state.
 // NBIA and IDC/S3 jobs retain their authoritative DICOM SeriesInstanceUIDs.
-func setCroissantNestedFileIdentity(file *FileInfo) {
+func setDirectFileIdentity(file *FileInfo) {
 	if file == nil || file.S5cmdManifestPath != "" || strings.HasPrefix(file.DownloadURL, "s3://") {
 		return
 	}
@@ -870,13 +870,15 @@ func dedupeCroissantFiles(files []*FileInfo) []*FileInfo {
 	return result
 }
 
+const croissantHashIDPrefix = "croissant-"
+
 func stableCroissantHashID(parts ...string) string {
 	h := sha1.New()
 	for _, part := range parts {
 		_, _ = io.WriteString(h, strings.TrimSpace(part))
 		_, _ = io.WriteString(h, "|")
 	}
-	return "croissant-" + hex.EncodeToString(h.Sum(nil))
+	return croissantHashIDPrefix + hex.EncodeToString(h.Sum(nil))
 }
 
 func sanitizeCroissantPathPart(raw string) string {

@@ -192,13 +192,29 @@ Launch with `--cli` (or `-cli`) to skip the GUI entirely:
 | `--version` | `-v` | | Print version info |
 | `--help` | `-h` | | Show help |
 
+### HTTPS file manifests (CSV)
+
+Use `contentUrl` for one HTTPS file URL per CSV record. When that column is
+present, TDR downloads the listed files and records any supplied
+`SeriesInstanceUID` as `SourceSeriesInstanceUID` in `metadata.csv`. Each file
+is tracked separately, including multiple files from the same series. Missing,
+invalid, or duplicate URLs produce a record-specific error.
+
+An optional `objectUri` (for example, `s3://bucket/path/file.nii.gz` or
+`gs://bucket/path/file.nii.gz`) is retained as metadata for use with cloud tools.
+Each record still needs an HTTPS `contentUrl`. Optional `fileName`, `sizeBytes`,
+`sha256`, `DatasetDOI`, `LicenseURI`, and `downloadID` columns supply the local
+filename, integrity checks, and provenance. When `fileName` is absent, TDR uses
+the filename from the decoded URL path. Descriptive mode keeps the full generated
+file identifier in the output directory so files with the same name stay separate.
+
 ### Croissant Input Behavior
 
 - Supported Croissant row roles: `data file`, `manifest`.
 - `manifest` rows marked for **TCIA Data Retriever** are expanded through the linked nested manifest.
 - Standard Croissant `RecordSet` fields backed by an external CSV `FileObject`
   are expanded automatically. The CSV must use a supported Data Retriever
-  route column: `SeriesInstanceUID`, `imageUrl`, or `drs_uri`.
+  route column: `SeriesInstanceUID`, `imageUrl`, `drs_uri`, or `contentUrl`.
 - Unsupported transfer-package rows (for example Aspera handoffs) are skipped with warnings.
 - GUI users review a grouped checklist before downloading. Primary/derived
   components are selected by default; source-image components declared through
@@ -403,7 +419,8 @@ precedence; conflicting component URLs are recorded in `LicenseConflict`.
 For direct/DRS downloads with missing terms, the retriever makes a bounded,
 best-effort lookup in TCIA's WordPress download records during finalization,
 after payload transfer. Matching uses an explicit
-`WordPressDownloadID`/`download_id`, an original `ManifestURL`, or a unique original
+`downloadID` (also accepted as `WordPressDownloadID` or `download_id`), an original
+`ManifestURL`, or a unique original
 manifest filename, in that order. A renamed file without identifying metadata or
 an ambiguous filename may remain unresolved. A filename match is identified as
 such in `LicenseSource`; it is not a verification of the manifest's contents.

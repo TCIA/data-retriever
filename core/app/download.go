@@ -918,6 +918,8 @@ type FileInfo struct {
 	LongitudinalTemporalEventType       string `csv:"LongitudinalTemporalEventType"`
 	LongitudinalTemporalOffsetFromEvent string `csv:"LongitudinalTemporalOffsetFromEvent"`
 	SeriesInstanceUID                   string `csv:"SeriesInstanceUID"`
+	SourceSeriesInstanceUID             string `csv:"SourceSeriesInstanceUID" json:"source_series_instance_uid,omitempty"`
+	ObjectURI                           string `csv:"ObjectURI" json:"object_uri,omitempty"`
 	Collection                          string `csv:"Collection"`
 	Site                                string `csv:"Site"`
 	Modality                            string `csv:"Modality"`
@@ -2243,7 +2245,13 @@ func descriptiveOutputSegments(collection string, patientID string, studyDate st
 	cleanStudyDesc := sanitizePathSegment(studyDesc)
 	cleanSeriesDesc := sanitizePathSegment(seriesDesc)
 	studyUID = tailUIDSegment(studyUID)
-	seriesUID = tailUIDSegment(seriesUID)
+	// File-level Croissant and HTTPS jobs can share a basename. Keep their
+	// full generated identifier so Descriptive mode gives each file its own path.
+	if strings.HasPrefix(seriesUID, croissantHashIDPrefix) {
+		seriesUID = sanitizePathSegment(seriesUID)
+	} else {
+		seriesUID = tailUIDSegment(seriesUID)
+	}
 
 	return sanitizePathSegment(collection),
 		sanitizePathSegment(patientID),
