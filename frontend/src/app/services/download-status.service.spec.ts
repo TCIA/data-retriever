@@ -1,4 +1,5 @@
 import { NgZone } from '@angular/core';
+import { fakeAsync, tick } from '@angular/core/testing';
 import { DownloadStatusService } from './download-status.service';
 import { RunOptions, RunState } from '../models/run-state.model';
 
@@ -6,7 +7,7 @@ describe('DownloadStatusService pause/resume races', () => {
   let service: DownloadStatusService;
   let latestRuns: RunState[] = [];
   let unsubscribeRuns: { unsubscribe: () => void };
-  let listeners: Record<string, Array<(payload: unknown) => void>>;
+  let listeners: Record<string, Array<(...payload: unknown[]) => void>>;
   let originalRuntime: unknown;
 
   const defaultOptions: RunOptions = {
@@ -20,11 +21,11 @@ describe('DownloadStatusService pause/resume races', () => {
     verbose: false,
   };
 
-  function emit(eventName: string, payload: unknown): void {
+  function emit(eventName: string, ...payload: unknown[]): void {
     const callbacks = listeners[eventName] ?? [];
     expect(callbacks.length).withContext(`No listeners registered for ${eventName}`).toBeGreaterThan(0);
     for (const callback of callbacks) {
-      callback(payload);
+      callback(...payload);
     }
   }
 
@@ -44,7 +45,7 @@ describe('DownloadStatusService pause/resume races', () => {
         if (!listeners[eventName]) {
           listeners[eventName] = [];
         }
-        listeners[eventName].push((payload: unknown) => callback(payload));
+        listeners[eventName].push((...payload: unknown[]) => callback(...payload));
         return () => {};
       },
       EventsOff: () => {},
@@ -58,9 +59,30 @@ describe('DownloadStatusService pause/resume races', () => {
 
   afterEach(() => {
     unsubscribeRuns?.unsubscribe();
+    service.ngOnDestroy();
     const runtimeWindow = window as Window & { runtime?: any };
     runtimeWindow.runtime = originalRuntime;
   });
+
+  it('keeps preparation and queued updates scoped to their manifests', fakeAsync(() => {
+    service.beginRun(1n, '/tmp/first.s5cmd', '/tmp/output', defaultOptions);
+    service.beginRun(2n, '/tmp/second.s5cmd', '/tmp/output', defaultOptions);
+    emit('idc-preparation', '1', 'Checking IDC current index…');
+    expect(getRun(1n).idcPreparation).toBe('Checking IDC current index…');
+    expect(getRun(2n).idcPreparation).toBeUndefined();
+    emit('idc-preparation', '1', '');
+    expect(getRun(1n).idcPreparation).toBeUndefined();
+
+    for (let i = 0; i < 1000; i++) {
+      emit('download-series-event', { runId: '1', seriesUID: `1.${i}`, status: 'queued' });
+    }
+    emit('download-series-event', { runId: '2', seriesUID: '2.1', status: 'queued' });
+    expect(getRun(1n).series.length).toBe(0);
+    tick(100);
+    expect(getRun(1n).series.length).toBe(1000);
+    expect(getRun(2n).series.length).toBe(1);
+    expect(getRun(2n).status).toBe('running');
+  }));
 
   it('does not mark a paused run as done on cli-finished', () => {
     service.beginRun(1n, '/tmp/input.tcia', '/tmp/output', defaultOptions);
@@ -71,6 +93,18 @@ describe('DownloadStatusService pause/resume races', () => {
     const run = getRun(1n);
     expect(run.isPaused).toBeTrue();
     expect(run.status).not.toBe('done');
+  });
+
+  it('tracks the reference export phase on the run reported by the backend', () => {
+    service.beginRun(1n, '/tmp/input-1.tcia', '/tmp/output', defaultOptions);
+    service.beginRun(2n, '/tmp/input-2.tcia', '/tmp/output', defaultOptions);
+
+    emit('references-finalizing', '2', true);
+    expect(getRun(1n).referencesFinalizing).toBeUndefined();
+    expect(getRun(2n).referencesFinalizing).toBeTrue();
+
+    emit('references-finalizing', '2', false);
+    expect(getRun(2n).referencesFinalizing).toBeFalse();
   });
 
   it('resets stale done state and terminal series when resumed', () => {

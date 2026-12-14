@@ -29,6 +29,17 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 release.resolve_tag("python-v1.0.0")
 
+    def test_desktop_version_uses_the_release_tag(self):
+        for tag, version in (
+            ("1.23.1-20261119", "1.23.1.post20261119"),
+            ("1.23.1-20261120", "1.23.1.post20261120"),
+            ("v1.23.1", "1.23.1"),
+        ):
+            self.assertEqual(release.desktop_tag_version(tag), version)
+        for tag in ("python-v1.23.1", "v01.23.1", "v1.23.1-rc1", "1.23.1-2026119", "v1.23.1\ncommit=x"):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                release.desktop_tag_version(tag)
+
     def wheels(self, directory, *, commit="a" * 40):
         for platform in release.PLATFORMS:
             path = Path(directory) / f"tcia_data_retriever-1.0.0-py3-none-{platform}.whl"
@@ -80,6 +91,17 @@ class ReleaseTests(unittest.TestCase):
             git("update-ref", "refs/remotes/origin/main", commit)
             git("tag", "python-v1.0.0")
             self.assertEqual(release.resolve_tag("python-v1.0.0", root), ("1.0.0", commit))
+            desktop_tag = "1.23.1-20261119"
+            git("-c", "user.name=ReleaseTest", "-c", "user.email=release@example.invalid",
+                "-c", "tag.gpgsign=false", "tag", "-am", "Desktop release", desktop_tag)
+            self.assertEqual(
+                release.resolve_tag(desktop_tag, root, expected_desktop_commit=commit),
+                ("1.23.1.post20261119", commit),
+            )
+            with self.assertRaisesRegex(ValueError, "published release commit"):
+                release.resolve_tag(desktop_tag, root, expected_desktop_commit="b" * 40)
+            with self.assertRaises(ValueError):
+                release.resolve_tag(desktop_tag, root)
             (root / "change.txt").write_text("not merged\n")
             git("add", ".")
             git("-c", "user.name=ReleaseTest", "-c", "user.email=release@example.invalid", "-c", "commit.gpgsign=false", "commit", "-m", "unmerged")

@@ -1,16 +1,9 @@
 # Configure and publish TDR on PyPI
 
-This is the setup/runbook for `.github/workflows/python-release.yml`, displayed
-as **Publish Python release** in GitHub Actions. It does not publish on merge,
-tag push, pull request, or desktop release. An authorized maintainer must start
-it manually from `main`, select a merged version tag and choose the index.
-The default index is TestPyPI. Production also needs the approval rule configured
-below; YAML naming an environment alone does not create an approval rule.
-
-Merge the packaging and controlled HTTP hardening PRs first, then this workflow
-PR. This PR is initially stacked on the packaging branch; retarget it to `main`
-after that dependency merges. No external account changes or uploads are made
-by merging these files.
+**Publish Python release** automatically starts a production PyPI build when a
+stable TDR desktop release is published on GitHub. It uses the desktop release
+tag and source commit directly. TestPyPI and manual Python tags are available
+for optional testing or recovery.
 
 ## One-time steps outside this repository
 
@@ -60,12 +53,11 @@ A repository administrator must do this in **TCIA/data-retriever → Settings**:
    GitHub's reviewer list normally requires approval by one listed reviewer,
    not approval by every member of a selected team.
 4. For both environments, choose **Selected branches and tags** and permit the
-   **branch `main` only**. The workflow runs from `main` and checks out the
-   supplied tag for builds; its deployment ref is still `main`. Do not configure
-   only `python-v*` as the environment's allowed deployment tag rule.
-5. Protect tags matching **python-v*** with a repository tag ruleset: restrict
-   tag creation to release maintainers and prevent updates/deletion. Keep
-   release tags immutable. This prefix avoids the existing desktop `v*` trigger.
+   **branch `main` only**. A published desktop release dispatches
+   `python-release.yml` on `main` with its tag and commit. The deployment ref
+   remains `main` and the wheels are built from the tagged commit.
+5. Protect desktop and manual Python release tags with repository tag rulesets.
+   Restrict tag creation to release maintainers and prevent updates/deletion.
 6. Check organization Actions policy permits the actions used in the workflow,
    including `pypa/gh-action-pypi-publish`. The workflow grants `id-token: write`
    only to the selected publishing job. No PyPI API-token secret is required.
@@ -102,52 +94,30 @@ Review configured publishers when a maintainer leaves; removing their individual
 PyPI role does not remove a workflow's publishing authority. Review GitHub team,
 workflow-editing and environment-reviewer access at the same time.
 
-## First release and subsequent releases
+## Publish a desktop release
 
-1. Confirm the reviewed changes are merged into `main`, including the publishing
-   workflow. The workflow cannot be manually launched normally until it exists
-   on the default branch. Check the platform wheel CI and complete the bounded
-   Colab and authorized controlled-download smoke checks described in the package
-   release notes. Fixture tests alone do not verify live controlled access.
-2. Choose a canonical PEP 440 version, such as `1.0.0rc1` for a release candidate.
-   Create an annotated tag such as `python-v1.0.0rc1` on the reviewed merged
-   commit and push it. The workflow rejects tags absent from the repository,
-   commits outside `origin/main`, dev/local versions and noncanonical spellings.
-   The tag must include this release-validation implementation.
-3. Open **Actions → Publish Python release → Run workflow**. Choose branch
-   **main**, enter that tag and choose **testpypi**. This builds and tests all four
-   wheels, validates release identity, hashes and package metadata, and uploads
-   only after all platform jobs succeed. Download `validated-release-wheels`
-   and `release-checksums` from that run to inspect the artifacts.
-4. Test installation from TestPyPI in a fresh environment:
+1. Publish the stable desktop release on GitHub as usual. Its tag must point to a
+   commit reachable from `main`. A dated desktop tag such as `1.23.1-20261119`
+   becomes PyPI version `1.23.1.post20261119`. An undated tag such as `v1.24.0`
+   becomes `1.24.0`.
+2. GitHub Actions starts **Publish Python release** from `main`. It builds,
+   tests, and validates all four wheels from the desktop release commit,
+   then sends them to production PyPI under the `pypi` environment rules.
+3. Check the Actions run and the PyPI project page for that version, the four
+   platform wheels, and their provenance. To verify a particular version, use
+   `python -m pip install --only-binary=:all: tcia-data-retriever==VERSION`
+   and run `tcia-data-retriever --version`.
 
-   ```bash
-   python -m pip install --index-url https://test.pypi.org/simple/ --only-binary=:all: --no-deps tcia-data-retriever==1.0.0rc1
-   tcia-data-retriever --version
-   ```
+## Optional manual run
 
-   The package has no runtime Python dependencies, so no extra package index is
-   required. Check the printed version and `build_info()` source revision.
-5. For production, run **Publish Python release** again from **main**, select
-   the **same immutable tag**, and choose **pypi**. This is a fresh native build
-   and full test run from that source commit; it does not promote or download
-   the prior TestPyPI artifacts, so the two runs are not claimed byte-identical.
-   Inspect this run's validated artifacts/checksums and version/source revision
-   before a second person approves the `pypi` environment deployment. The upload
-   uses these exact tested production-run artifacts without rebuilding them in
-   the privileged upload job.
-6. Verify production installation in a fresh environment:
+Run **Publish Python release** from `main` with the desired index. To retry a
+desktop release, supply its original tag and commit SHA. Verify whether the
+index already received wheels before retrying.
 
-   ```bash
-   python -m pip install --only-binary=:all: tcia-data-retriever==1.0.0rc1
-   tcia-data-retriever --version
-   ```
-
-   Confirm the four files and provenance on the PyPI project page. Release
-   candidates require an explicit version or `--pre`; choose a final version
-   such as `1.0.0` and a new tag when ready for default stable installs. Once
-   compatible wheels are published, proceed with the separately tracked
-   `tcia_utils` optional-extra integration.
+For a Python-only test, use a merged `python-v…` tag, such as `python-v1.0.0rc1`,
+and select `testpypi`. Check installation from the test index with
+`python -m pip install --index-url https://test.pypi.org/simple/ --only-binary=:all: --no-deps tcia-data-retriever==1.0.0rc1`.
+Each run builds and validates wheels independently.
 
 Neither index permits overwriting an existing distribution filename. The workflow
 does not use `skip-existing`: an attempted duplicate fails visibly. If an upload
@@ -170,8 +140,9 @@ published distribution files.
   reviewers configured; an environment name in YAML alone is not protection.
 - **OIDC/trusted-publisher rejection:** compare owner, repository, workflow
   filename and environment exactly with step 3; PyPI and TestPyPI are separate.
-- **Tag not merged / invalid version:** use an immutable `python-v...` tag on a
-  reviewed commit already reachable from `main`.
+- **Tag not merged / invalid version:** check the desktop tag format, published
+  release, and source commit. For a manual Python-only run, use an immutable
+  `python-v…` tag on a reviewed commit already reachable from `main`.
 - **Duplicate filename:** check whether that index already contains the release;
   choose a new version for corrections rather than silently skipping files.
 - **Unsupported platform / missing wheel:** the workflow requires exactly Linux

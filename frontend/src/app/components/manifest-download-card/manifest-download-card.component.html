@@ -18,16 +18,16 @@
         <!-- Play/pause button overlay inside ring -->
         <button
           class="play-pause-btn"
-          [class.is-complete]="isCompleted"
+          [class.is-complete]="isCompleted || isFinalizing"
           (click)="onTogglePause($event)"
-          [disabled]="isCompleted"
-          [title]="isFinalizing ? 'Finalizing dataset references…' : isCompleted ? (hasFailedSeries ? 'Check error log and/or click to retry' : 'Download complete') : (isPaused ? 'Resume download' : 'Pause download')"
-          [attr.aria-label]="isFinalizing ? 'Finalizing dataset references' : isCompleted ? (hasFailedSeries ? 'Check error log and/or click to retry' : 'Download complete') : 'Toggle pause'"
+          [disabled]="isCompleted || isFinalizing"
+          [title]="isFinalizing ? 'Finalizing dataset references…' : isCompleted ? statusLabel : (isPaused ? 'Resume download' : 'Pause download')"
+          [attr.aria-label]="isFinalizing ? 'Finalizing dataset references' : isCompleted ? statusLabel : 'Toggle pause'"
         >
           <span class="button-spinner" *ngIf="isFinalizing" aria-hidden="true"></span>
           <span class="material-symbols-outlined" *ngIf="isFullyDone && !hasFailedSeries">check</span>
           <span class="material-symbols-outlined warn-icon" *ngIf="isFullyDone && hasFailedSeries">priority_high</span>
-          <span class="material-icons-outlined" *ngIf="!isCompleted">{{ isPaused ? 'play_arrow' : 'pause' }}</span>
+          <span class="material-icons-outlined" *ngIf="!isCompleted && !isFinalizing">{{ isPaused ? 'play_arrow' : 'pause' }}</span>
         </button>
         <div class="ring-inner"></div>
         <div class="ring-label">{{ displayProgressValue }}%</div>

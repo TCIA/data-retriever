@@ -53,10 +53,17 @@ acceptance, report validation, missing/modified binary detection and cancellatio
 fallback. The workflow uploads wheels and SHA256SUMS as review artifacts. It
 has read-only repository permissions and no PyPI publishing step or token.
 
-The existing embedded IDC parquet files contribute roughly 76 MiB to each
-executable. The artifact checker enforces a 95,000,000-byte compressed wheel
-budget. If growth exceeds it, review metadata packaging explicitly; do not
-silently replace bundled data with runtime downloads.
+TDR uses public IDC REST directly to resolve the series UIDs or IDC S3 locators
+in the manifest. TDR checks the current public index first and queries IDC's
+history index only for unmatched exact S3 locators. A retained revision uses the
+metadata supplied by the history index and a directory ending in its IDC
+series UUID, so it can coexist with the current revision. TDR uses citation
+metadata from a matching current series when its dataset identity is
+unambiguous. TDR checks for
+complete, unique responses and obtains payloads directly from storage. A
+locator missing from both indexes or a listed prefix with no objects fails.
+Legacy UID manifests still use NBIA for series the current IDC index does not
+match.
 
 ## Noninteractive contract
 
@@ -64,8 +71,8 @@ silently replace bundled data with runtime downloads.
 uses the shared manifest/download options. Stdin is never read for prompts.
 `--prompt` is rejected; controlled downloads use `--auth /path/to/key.json`.
 `--help`, `--version`, and `--croissant-list` perform no transfer. The headless
-entry point does not check for application updates or refresh parquet metadata;
-it uses the bundled metadata fallback. Install a newer wheel to update it.
+entry point skips application update checks. A manifest that needs IDC series lookup requires access to the
+public IDC REST endpoint. If it is unavailable, TDR reports a transfer error.
 
 Exit codes: 0 success/help/version; 1 transfer or report failure; 2 invalid
 arguments or missing policy acceptance; 130 cancellation. Partial item failures
