@@ -251,7 +251,13 @@ func (r *citationRun) observeFiles(files []*FileInfo) {
 		if file == nil {
 			continue
 		}
-		doi := file.DatasetDOI
+		datasetDOI := file.DatasetDOI
+		// IDC series metadata identifies the Analysis Result in SourceDOI.
+		// An explicit dataset DOI still takes precedence.
+		if datasetDOI == "" && file.S5cmdManifestPath != "" && file.AnalysisResultID != "" {
+			datasetDOI = normalizeDatasetDOI(file.SourceDOI)
+		}
+		doi := datasetDOI
 		if doi == "" {
 			doi = file.SourceDOI
 		}
@@ -259,10 +265,10 @@ func (r *citationRun) observeFiles(files []*FileInfo) {
 			doi = normalizeDatasetDOI(file.DataDescriptionURI)
 		}
 		datasetName := file.Collection
-		if file.DatasetDOI != "" && file.AnalysisResultID != "" {
+		if datasetDOI != "" && file.AnalysisResultID != "" {
 			datasetName = file.AnalysisResultID
-		} else if file.DatasetDOI != "" && file.SourceDOI != "" && normalizeDatasetDOI(file.DatasetDOI) != normalizeDatasetDOI(file.SourceDOI) {
-			datasetName = normalizeDatasetDOI(file.DatasetDOI)
+		} else if datasetDOI != "" && file.SourceDOI != "" && normalizeDatasetDOI(datasetDOI) != normalizeDatasetDOI(file.SourceDOI) {
+			datasetName = normalizeDatasetDOI(datasetDOI)
 		}
 		if doi == "" && r.queueFileReference(file, datasetName) {
 			continue
@@ -271,7 +277,7 @@ func (r *citationRun) observeFiles(files []*FileInfo) {
 		if source := normalizeDatasetDOI(file.SourceDOI); source != "" && source != normalizeDatasetDOI(doi) {
 			r.add(file.Collection, source, "", "", "Selected", file.SeriesInstanceUID, "")
 		}
-		if file.DatasetDOI == "" && file.AnalysisResultID != "" && normalize(file.AnalysisResultID) != normalize(file.Collection) {
+		if datasetDOI == "" && file.AnalysisResultID != "" && normalize(file.AnalysisResultID) != normalize(file.Collection) {
 			r.add(file.AnalysisResultID, "", "", "", "Selected", file.SeriesInstanceUID, "")
 		}
 	}

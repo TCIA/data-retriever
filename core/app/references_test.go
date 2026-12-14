@@ -248,6 +248,28 @@ func TestReferencesKeepAnalysisResultAndSourceDOIsDistinct(t *testing.T) {
 	}
 }
 
+func TestReferencesUseIDCAnalysisResultDOIOnce(t *testing.T) {
+	r := newCitationRun(&Options{Input: "selection.csv"}, nil)
+	r.observeFiles([]*FileInfo{
+		{Collection: "breast_diagnosis", SourceDOI: "10.7937/K9/TCIA.2015.SDNRQXXR", SeriesInstanceUID: "image", S5cmdManifestPath: "images"},
+		{Collection: "breast_diagnosis", SourceDOI: "10.7937/TCIA.2019.WGLLSSG1", AnalysisResultID: "dicom_sr_breast_clinical", SeriesInstanceUID: "sr", S5cmdManifestPath: "reports"},
+	})
+	r.recordEvent(SeriesEvent{SeriesInstanceUID: "image", Status: seriesStatusFailed})
+	r.recordEvent(SeriesEvent{SeriesInstanceUID: "sr", Status: seriesStatusSucceeded})
+
+	if len(r.entries) != 2 {
+		t.Fatalf("wanted only the collection and analysis result references, got %+v", r.entries)
+	}
+	image := r.entries["doi:10.7937/k9/tcia.2015.sdnrqxxr"]
+	sr := r.entries["doi:10.7937/tcia.2019.wgllssg1"]
+	if image == nil || image.Name != "breast_diagnosis" || !image.series["image"] || image.series["sr"] {
+		t.Fatalf("wrong collection reference: %+v", image)
+	}
+	if sr == nil || sr.Name != "dicom_sr_breast_clinical" || !sr.series["sr"] || sr.series["image"] {
+		t.Fatalf("wrong analysis result reference: %+v", sr)
+	}
+}
+
 func TestReferenceCitationTimeoutScalesWithUniqueDOIs(t *testing.T) {
 	cases := []struct {
 		dois int
