@@ -167,6 +167,10 @@ func TestLegacySeriesManifestsKeepDICOMRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	client := &http.Client{Transport: controlledRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		// The series is absent from IDC, so it must use the TCIA/NBIA route.
+		if resp, ok := fakeIDCRESTResponse(req, nil); ok {
+			return resp, nil
+		}
 		var body string
 		switch req.URL.String() {
 		case "https://example.invalid/legacy.tcia":

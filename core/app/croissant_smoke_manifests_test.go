@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -75,6 +76,16 @@ func TestBoundedCroissantSmokeManifests(t *testing.T) {
 				}
 			}
 			client := &http.Client{Transport: croissantRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+				// IDC series are resolved through the scoped IDC REST lookup.
+				if resp, ok := fakeIDCRESTResponse(req, func(uid string) *SeriesMetadata {
+					return &SeriesMetadata{
+						SeriesInstanceUID: uid,
+						SeriesAWSURL:      "s3://idc-open-data/smoke-" + strings.ReplaceAll(uid, ".", "-") + "/*",
+						CollectionID:      "smoke",
+					}
+				}); ok {
+					return resp, nil
+				}
 				body, ok := inventories[req.URL.String()]
 				if !ok {
 					return nil, fmt.Errorf("unexpected live or unbounded request: %s", req.URL)
