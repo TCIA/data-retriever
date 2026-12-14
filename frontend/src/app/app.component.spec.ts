@@ -25,6 +25,7 @@ describe('AppComponent manifest file drops', () => {
       CheckForUpdate: jasmine.createSpy().and.resolveTo({ available: false }),
       OpenInputFileDialog: jasmine.createSpy().and.resolveTo('/tmp/browsed.tcia'),
       InspectCroissantManifest: jasmine.createSpy().and.resolveTo({ items: [] }),
+      EnrichCroissantManifest: jasmine.createSpy().and.resolveTo({ items: [] }),
       RunCLIFetch: jasmine.createSpy().and.resolveTo(),
     };
     runtime = {
@@ -40,7 +41,7 @@ describe('AppComponent manifest file drops', () => {
     host.runtime = runtime;
     beginRun = jasmine.createSpy();
     component = new AppComponent({
-      runs$: new BehaviorSubject([]), beginRun,
+      runs$: new BehaviorSubject([]), beginRun, appendManifestLog: jasmine.createSpy(),
     } as unknown as DownloadStatusService, new NgZone({ enableLongStackTrace: false }));
     await component.ngOnInit();
     component.licenseAgreed = true;
@@ -126,6 +127,68 @@ describe('AppComponent manifest file drops', () => {
     expect(component.croissantPlan).toBeNull();
     expect(component.croissantSelectedIDs.size).toBe(0);
     expect(component.croissantPlanLoading).toBeFalse();
+  });
+
+  it('shows local components and can start while extra metadata is still pending', async () => {
+    backend['InspectCroissantManifest'].and.resolveTo({ items: [
+      { id: 'local', name: 'Local title', supported: true, selectedByDefault: true },
+    ] });
+    backend['EnrichCroissantManifest'].and.returnValue(new Promise(() => {}));
+    drop(0, 0, ['/tmp/input.json']);
+    await Promise.resolve();
+    expect(component.croissantPlan?.items[0].name).toBe('Local title');
+    expect(component.croissantPlanLoading).toBeFalse();
+    expect(component.croissantMetadataLoading).toBeTrue();
+    expect(component.croissantSelectedIDs.has('local')).toBeTrue();
+    await component.onFetchFiles();
+    expect(beginRun).toHaveBeenCalled();
+    expect(backend['RunCLIFetch']).toHaveBeenCalled();
+  });
+
+  it('preserves user selections and routing when background metadata arrives', async () => {
+    let resolveDetails!: (value: unknown) => void;
+    backend['InspectCroissantManifest'].and.resolveTo({ items: [
+      { id: 'one', name: 'First', supported: true, selectedByDefault: true, downloadUrl: 'https://example.org/original' },
+      { id: 'two', name: 'Second', supported: true, selectedByDefault: false },
+    ] });
+    backend['EnrichCroissantManifest'].and.returnValue(new Promise(resolve => { resolveDetails = resolve; }));
+    drop(0, 0, ['/tmp/input.json']);
+    await Promise.resolve();
+    component.croissantSelectedIDs.delete('one');
+    component.croissantSelectedIDs.add('two');
+    resolveDetails({ items: [{ id: 'one', name: 'Updated title', downloadUrl: 'https://example.org/changed', supported: false }] });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(component.croissantPlan?.items[0].name).toBe('Updated title');
+    expect(component.croissantPlan?.items[0].downloadUrl).toBe('https://example.org/original');
+    expect(component.croissantPlan?.items[0].supported).toBeTrue();
+    expect([...component.croissantSelectedIDs]).toEqual(['two']);
+    expect(component.croissantMetadataLoading).toBeFalse();
+  });
+
+  it('keeps the local checklist usable if enrichment fails', async () => {
+    backend['InspectCroissantManifest'].and.resolveTo({ items: [{ id: 'local', supported: true, selectedByDefault: true }] });
+    backend['EnrichCroissantManifest'].and.rejectWith(new Error('offline'));
+    drop(0, 0, ['/tmp/input.json']);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(component.croissantPlan?.items[0].id).toBe('local');
+    expect(component.croissantPlanError).toBe('');
+    expect(component.croissantMetadataLoading).toBeFalse();
+    expect(component.croissantMetadataMessage).toContain('Using information from the manifest');
+  });
+
+  it('ignores late enrichment after another file is selected', async () => {
+    let resolveDetails!: (value: unknown) => void;
+    backend['InspectCroissantManifest'].and.resolveTo({ items: [{ id: 'old', name: 'Old' }] });
+    backend['EnrichCroissantManifest'].and.returnValue(new Promise(resolve => { resolveDetails = resolve; }));
+    drop(0, 0, ['/tmp/old.json']);
+    await Promise.resolve();
+    drop(0, 0, ['/tmp/new.tcia']);
+    resolveDetails({ items: [{ id: 'old', name: 'Late' }] });
+    await Promise.resolve();
+    expect(component.croissantPlan).toBeNull();
+    expect(component.croissantMetadataLoading).toBeFalse();
+    expect(component.inputFilePath).toBe('/tmp/new.tcia');
   });
 
   it('unregisters the native drop handler on destroy', () => {

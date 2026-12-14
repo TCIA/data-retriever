@@ -22,6 +22,10 @@ export function DeclineLicense() {
   return window['go']['main']['App']['DeclineLicense']();
 }
 
+export function EnrichCroissantManifest(arg1) {
+  return window['go']['main']['App']['EnrichCroissantManifest'](arg1);
+}
+
 export function FetchFiles() {
   return window['go']['main']['App']['FetchFiles']();
 }

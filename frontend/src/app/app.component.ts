@@ -11,6 +11,7 @@ import {
   RunCLIFetch,
   IsMac,
   InspectCroissantManifest,
+  EnrichCroissantManifest,
   GetPendingFileOpen,
   FrontendReady,
   ResolveAuth,
@@ -53,6 +54,8 @@ export class AppComponent implements OnInit, OnDestroy {
   croissantSelectedIDs = new Set<string>();
   private croissantPlanRequestID = 0;
   croissantPlanLoading = false;
+  croissantMetadataLoading = false;
+  croissantMetadataMessage = '';
   croissantPlanError = '';
 
   // ── Advanced options ──────────────────────────────────────────────────────
@@ -670,6 +673,9 @@ export class AppComponent implements OnInit, OnDestroy {
           if (item.supported && item.selectedByDefault) this.croissantSelectedIDs.add(item.id);
         }
       });
+      if (requestID === this.croissantPlanRequestID) {
+        void this.enrichCroissantPlan(this.inputFilePath, requestID);
+      }
     } catch (err) {
       this.ngZone.run(() => {
         if (requestID === this.croissantPlanRequestID) this.croissantPlanError = String(err);
@@ -681,8 +687,44 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
+  private async enrichCroissantPlan(filePath: string, requestID: number) {
+    this.croissantMetadataLoading = true;
+    try {
+      const enriched = await EnrichCroissantManifest(filePath);
+      this.ngZone.run(() => {
+        if (requestID !== this.croissantPlanRequestID || !this.croissantPlan) return;
+        const details = new Map(enriched.items.map(item => [item.id, item]));
+        // Preserve routing, component IDs and every user selection. Only
+        // presentation metadata may change after the local plan is visible.
+        for (const item of this.croissantPlan.items) {
+          const extra = details.get(item.id);
+          if (!extra) continue;
+          Object.assign(item, {
+            name: extra.name, dataCategories: extra.dataCategories,
+            dataTypes: extra.dataTypes, fileTypes: extra.fileTypes,
+            license: extra.license, licenseName: extra.licenseName,
+            dataSize: extra.dataSize, dataSizeBytes: extra.dataSizeBytes,
+            dataSizeKnown: extra.dataSizeKnown,
+          });
+        }
+      });
+    } catch {
+      this.ngZone.run(() => {
+        if (requestID === this.croissantPlanRequestID) {
+          this.croissantMetadataMessage = 'Additional details unavailable. Using information from the manifest.';
+        }
+      });
+    } finally {
+      this.ngZone.run(() => {
+        if (requestID === this.croissantPlanRequestID) this.croissantMetadataLoading = false;
+      });
+    }
+  }
+
   resetCroissantPlan() {
     this.croissantPlanRequestID++;
+    this.croissantMetadataLoading = false;
+    this.croissantMetadataMessage = '';
     this.croissantPlan = null;
     this.croissantSelectedIDs = new Set<string>();
     this.croissantPlanLoading = false;

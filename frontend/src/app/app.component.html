@@ -257,6 +257,10 @@
           <span class="croissant-review-spinner" aria-hidden="true"></span>
           <span>Reading Croissant download components…</span>
         </div>
+        <p *ngIf="croissantMetadataLoading" class="croissant-review-help" role="status">
+          Loading additional download details… You can select components and start now.
+        </p>
+        <p *ngIf="croissantMetadataMessage" class="croissant-review-help" role="status">{{ croissantMetadataMessage }}</p>
         <div *ngIf="croissantPlanError" class="croissant-review-error">{{ croissantPlanError }}</div>
         <div *ngIf="croissantPlan" class="croissant-review">
           <div class="croissant-review-heading">

@@ -13,6 +13,8 @@ export function CheckForUpdate():Promise<main.UpdateInfo>;
 
 export function DeclineLicense():Promise<void>;
 
+export function EnrichCroissantManifest(arg1:string):Promise<app.CroissantDownloadPlan>;
+
 export function FetchFiles():Promise<string>;
 
 export function FrontendReady():Promise<void>;
