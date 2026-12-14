@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, NgZone, HostListener } from '@angular/core';
 import { Subscription } from 'rxjs';
 import {
-  CancelDownload,
+  CancelManifest,
   CheckForUpdate,
   GetVersion,
   OpenAuthFileDialog,
@@ -600,7 +600,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   onCancelDownload(runId: bigint) {
     this.downloadStatus.cancelRun(runId);
-    CancelDownload()
+    // Cancel only this manifest; other downloads keep running.
+    CancelManifest(runId.toString())
       .catch(err => this.downloadStatus.appendManifestLog(runId, 'ERROR: ' + err));
   }
 

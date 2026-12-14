@@ -650,7 +650,12 @@ func (b *App) runBatch(batch *DownloadBatch) {
 
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			wailsRuntime.EventsEmit(b.ctx, "cli-finished", map[string]interface{}{"runId": runIDStr, "summary": ""})
+			// A pause also cancels the run's context. Only a run that was not
+			// paused has actually stopped, and the GUI must show it as cancelled
+			// rather than leaving the card in its last state.
+			wailsRuntime.EventsEmit(b.ctx, "cli-finished", map[string]interface{}{
+				"runId": runIDStr, "summary": "", "cancelled": !b.wasPaused(batch),
+			})
 			return
 		}
 		wailsRuntime.EventsEmit(b.ctx, "cli-error", map[string]interface{}{"runId": runIDStr, "error": fmt.Sprintf("download failed: %v", err)})
@@ -702,6 +707,8 @@ func (a *App) CancelAuth(runIdStr string) error {
 	return nil
 }
 
+// CancelDownload cancels every running download. The GUI cancels one
+// manifest at a time with CancelManifest.
 func (b *App) CancelDownload() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -710,6 +717,39 @@ func (b *App) CancelDownload() {
 		batch.Cancel()        // cancel the batch
 		delete(b.batches, id) // remove it from the map
 	}
+}
+
+// CancelManifest cancels one download, identified by the run ID its card
+// uses. A paused download has no running context, so it is just forgotten.
+// Other manifests keep running.
+func (b *App) CancelManifest(runIdStr string) error {
+	runId, err := strconv.ParseUint(runIdStr, 10, 64)
+	if err != nil {
+		return fmt.Errorf("invalid runId: %w", err)
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if batch, ok := b.batches[runId]; ok {
+		batch.Cancel()
+		delete(b.batches, runId)
+		return nil
+	}
+	for manifestPath, batch := range b.pausedBatches {
+		if batch.ID == runId {
+			delete(b.pausedBatches, manifestPath)
+			return nil
+		}
+	}
+	return nil
+}
+
+// wasPaused reports whether PauseManifest stopped this batch. The flag is set
+// under the same lock PauseManifest cancels under, and it stays on the old
+// batch even after a resume starts a new batch with the same run ID.
+func (b *App) wasPaused(batch *DownloadBatch) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return batch.pausedByUser
 }
 
 // UpdateConcurrencySettings resizes the shared download semaphore and the
@@ -941,6 +981,7 @@ func (b *App) PauseManifest(manifestPath string) error {
 
 	for id, batch := range b.batches {
 		if batch.Manifest == manifestPath {
+			batch.pausedByUser = true
 			batch.Cancel() // Cancel the context to stop downloads
 			b.pausedBatches[manifestPath] = batch
 			delete(b.batches, id)
@@ -1019,6 +1060,9 @@ type DownloadBatch struct {
 	ID     uint64
 	Ctx    context.Context
 	Cancel context.CancelFunc
+	// pausedByUser is set by PauseManifest (under App.mu) so the run's end
+	// can be told apart from a cancellation.
+	pausedByUser bool
 
 	Manifest  string
 	OutputDir string

@@ -158,6 +158,49 @@ describe('DownloadStatusService pause/resume races', () => {
     expect(run.completedAt).toBeUndefined();
   });
 
+  it('marks a run cancelled when the backend reports a cancellation during preparation', () => {
+    service.beginRun(4n, '/tmp/input-4.tcia', '/tmp/output', defaultOptions);
+    emit('idc-preparation', '4', 'Resolved IDC metadata · 400 / 6003 selectors checked');
+    emit('idc-preparation', '4', '');
+
+    emit('cli-finished', { runId: '4', summary: '', cancelled: true });
+
+    const run = getRun(4n);
+    expect(run.status).toBe('cancelled');
+    expect(run.completedAt).toBeDefined();
+    expect(run.logs.some(line => line.includes('Download was cancelled'))).toBeTrue();
+  });
+
+  it('does not log the cancellation twice when the user cancelled the run', () => {
+    service.beginRun(5n, '/tmp/input-5.tcia', '/tmp/output', defaultOptions);
+    service.cancelRun(5n);
+
+    emit('cli-finished', { runId: '5', summary: '', cancelled: true });
+
+    const run = getRun(5n);
+    expect(run.status).toBe('cancelled');
+    expect(run.logs.filter(line => line.toLowerCase().includes('cancel')).length).toBe(1);
+  });
+
+  it('only cancels the run named in the cancellation', () => {
+    service.beginRun(6n, '/tmp/input-6.tcia', '/tmp/output', defaultOptions);
+    service.beginRun(7n, '/tmp/input-7.tcia', '/tmp/output', defaultOptions);
+
+    emit('cli-finished', { runId: '6', summary: '', cancelled: true });
+
+    expect(getRun(6n).status).toBe('cancelled');
+    expect(getRun(7n).status).toBe('initializing');
+  });
+
+  it('keeps a finished run done if a late cancellation arrives', () => {
+    service.beginRun(8n, '/tmp/input-8.tcia', '/tmp/output', defaultOptions);
+    emit('cli-finished', { runId: '8', summary: 'Download Summary: total 1, completed 1' });
+
+    emit('cli-finished', { runId: '8', summary: '', cancelled: true });
+
+    expect(getRun(8n).status).toBe('done');
+  });
+
   it('marks run as done when cli-finished summary is non-empty', () => {
     service.beginRun(3n, '/tmp/input-3.tcia', '/tmp/output', defaultOptions);
 

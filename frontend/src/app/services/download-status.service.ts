@@ -316,10 +316,26 @@ export class DownloadStatusService implements OnDestroy {
 
     this.unsubscribeCliFinished = EventsOn(
       'cli-finished',
-      (payload: { runId?: number | string; summary?: string } | string) => {
+      (payload: { runId?: number | string; summary?: string; cancelled?: boolean } | string) => {
         this.ngZone.run(() => {
           const { run, message } = this.resolveRunAndMessage(payload, 'summary');
           if (!run) return;
+
+          // The backend sets cancelled only when the run stopped without
+          // being paused (a pause also cancels the run's context). Without
+          // this, a run cancelled before it reported any progress stays on
+          // "Initializing" forever.
+          if (typeof payload !== 'string' && payload.cancelled === true) {
+            if (run.status !== 'done' && run.status !== 'error') {
+              if (run.status !== 'cancelled') {
+                this.appendLog(run, 'Download was cancelled');
+              }
+              run.status = 'cancelled';
+              run.completedAt = run.completedAt ?? new Date().toISOString();
+            }
+            this.publishRun(run);
+            return;
+          }
 
           // Pause triggers cancellation and can emit cli-finished with no
           // summary while the run is intended to be resumed.

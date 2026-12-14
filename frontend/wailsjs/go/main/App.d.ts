@@ -9,6 +9,8 @@ export function CancelAuth(arg1:string):Promise<void>;
 
 export function CancelDownload():Promise<void>;
 
+export function CancelManifest(arg1:string):Promise<void>;
+
 export function CheckForUpdate():Promise<main.UpdateInfo>;
 
 export function DeclineLicense():Promise<void>;
