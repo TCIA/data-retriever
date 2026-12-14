@@ -46,8 +46,9 @@ func dirNames(t *testing.T, dir string) []string {
 }
 
 func TestMoveSupersededIDCFilesMovesOnlyEarlierVersionInstances(t *testing.T) {
-	series := filepath.Join(t.TempDir(), "1.2.3")
-	if err := os.Mkdir(series, 0755); err != nil {
+	output := t.TempDir()
+	series := filepath.Join(output, "cptac_luad", "C3L-00263", "1.2.840.1", "1.2.3")
+	if err := os.MkdirAll(series, 0755); err != nil {
 		t.Fatal(err)
 	}
 	writeTestFile(t, filepath.Join(series, sharedInstance), "shared")
@@ -56,42 +57,61 @@ func TestMoveSupersededIDCFilesMovesOnlyEarlierVersionInstances(t *testing.T) {
 	writeTestFile(t, filepath.Join(series, newInstance+".tmp"), "partial")
 	current := map[string]struct{}{sharedInstance: {}, newInstance: {}}
 
-	dest, moved, err := moveSupersededIDCFiles(series, current, supersededTime)
+	dest, moved, err := moveSupersededIDCFiles(output, series, current, supersededTime)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if moved != 1 || dest != series+"--superseded-20261214-143000" {
-		t.Fatalf("expected one file moved to the timestamped folder, got %d to %q", moved, dest)
+	want := filepath.Join(output, "legacy_downloads", "cptac_luad", "C3L-00263", "1.2.840.1", "1.2.3--superseded-20261214-143000")
+	if moved != 1 || dest != want {
+		t.Fatalf("expected one file moved to %q, got %d to %q", want, moved, dest)
 	}
 	if got := dirNames(t, dest); !slices.Equal(got, []string{changedInstance}) {
 		t.Fatalf("superseded folder holds %v", got)
 	}
-	want := []string{sharedInstance, newInstance + ".tmp", "notes.txt"}
-	slices.Sort(want)
-	if got := dirNames(t, series); !slices.Equal(got, want) {
-		t.Fatalf("series folder holds %v, want %v", got, want)
+	wantSeries := []string{sharedInstance, newInstance + ".tmp", "notes.txt"}
+	slices.Sort(wantSeries)
+	if got := dirNames(t, series); !slices.Equal(got, wantSeries) {
+		t.Fatalf("series folder holds %v, want %v", got, wantSeries)
+	}
+	if got := dirNames(t, output); !slices.Equal(got, []string{"cptac_luad", "legacy_downloads"}) {
+		t.Fatalf("legacy_downloads should sit at the top of the output folder, got %v", got)
 	}
 
 	// Running again finds nothing left to move.
-	if dest, moved, err := moveSupersededIDCFiles(series, current, supersededTime); err != nil || moved != 0 || dest != "" {
+	if dest, moved, err := moveSupersededIDCFiles(output, series, current, supersededTime); err != nil || moved != 0 || dest != "" {
 		t.Fatalf("second pass should be a no-op, got %q %d %v", dest, moved, err)
 	}
 }
 
 func TestMoveSupersededIDCFilesIgnoresMissingFolder(t *testing.T) {
-	dest, moved, err := moveSupersededIDCFiles(filepath.Join(t.TempDir(), "absent"), nil, supersededTime)
+	output := t.TempDir()
+	dest, moved, err := moveSupersededIDCFiles(output, filepath.Join(output, "absent"), nil, supersededTime)
 	if err != nil || moved != 0 || dest != "" {
 		t.Fatalf("missing folder should be a no-op, got %q %d %v", dest, moved, err)
+	}
+	if _, err := os.Stat(filepath.Join(output, "legacy_downloads")); !os.IsNotExist(err) {
+		t.Fatal("legacy_downloads should only be created when something is moved")
+	}
+}
+
+func TestSupersededBaseMirrorsTheSeriesPath(t *testing.T) {
+	output := filepath.Join("out")
+	if got, want := supersededBase(output, filepath.Join(output, "a", "b")), filepath.Join(output, "legacy_downloads", "a", "b"); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	// A series folder outside the output folder keeps only its own name.
+	if got, want := supersededBase(output, filepath.Join("elsewhere", "series")), filepath.Join(output, "legacy_downloads", "series"); got != want {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }
 
 func TestNewSupersededDirAddsCounterWhenNameIsTaken(t *testing.T) {
-	series := filepath.Join(t.TempDir(), "1.2.3")
-	first, err := newSupersededDir(series, supersededTime)
+	base := filepath.Join(t.TempDir(), "legacy_downloads", "1.2.3")
+	first, err := newSupersededDir(base, supersededTime)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := newSupersededDir(series, supersededTime)
+	second, err := newSupersededDir(base, supersededTime)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +132,7 @@ func TestIDCVersionReportCountsSeriesAndFiles(t *testing.T) {
 		t.Fatalf("unexpected lines %v", lines)
 	}
 	summary := report.summary()
-	if !strings.Contains(summary, "updated 2 previously downloaded series") || !strings.Contains(summary, "5 files") {
+	if !strings.Contains(summary, "updated 2 previously downloaded series") || !strings.Contains(summary, "5 files") || !strings.Contains(summary, "legacy_downloads") {
 		t.Fatalf("unexpected summary %q", summary)
 	}
 	var nilReport *idcVersionReport
@@ -166,7 +186,8 @@ func TestDownloadFromS3SetsAsideFilesFromAnEarlierIDCVersion(t *testing.T) {
 	client := s3.New(s3.Options{Region: "us-east-1", BaseEndpoint: aws.String(storage.URL),
 		UsePathStyle: true, Credentials: aws.AnonymousCredentials{}})
 
-	series := filepath.Join(t.TempDir(), "collection", "patient", "1.2.840.1", "1.2.840.1.2")
+	output := t.TempDir()
+	series := filepath.Join(output, "collection", "patient", "1.2.840.1", "1.2.840.1.2")
 	if err := os.MkdirAll(series, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +201,7 @@ func TestDownloadFromS3SetsAsideFilesFromAnEarlierIDCVersion(t *testing.T) {
 		SeriesInstanceUID: "1.2.840.1.2",
 		S5cmdManifestPath: series,
 	}
-	if err := file.doDownload(context.Background(), series, nil, &Options{S3Client: client, idcVersions: report}, nil, nil, nil); err != nil {
+	if err := file.doDownload(context.Background(), series, nil, &Options{Output: output, S3Client: client, idcVersions: report}, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -189,9 +210,10 @@ func TestDownloadFromS3SetsAsideFilesFromAnEarlierIDCVersion(t *testing.T) {
 	if got := dirNames(t, series); !slices.Equal(got, want) {
 		t.Fatalf("series folder should hold exactly the current version, got %v", got)
 	}
-	siblings, err := filepath.Glob(series + "--superseded-*")
+	legacy := filepath.Join(output, "legacy_downloads", "collection", "patient", "1.2.840.1", "1.2.840.1.2--superseded-*")
+	siblings, err := filepath.Glob(legacy)
 	if err != nil || len(siblings) != 1 {
-		t.Fatalf("expected one superseded folder, got %v (%v)", siblings, err)
+		t.Fatalf("expected one superseded folder under legacy_downloads, got %v (%v)", siblings, err)
 	}
 	if got := dirNames(t, siblings[0]); !slices.Equal(got, []string{changedInstance}) {
 		t.Fatalf("superseded folder holds %v", got)
@@ -201,10 +223,10 @@ func TestDownloadFromS3SetsAsideFilesFromAnEarlierIDCVersion(t *testing.T) {
 	}
 
 	// A second run over the now-current folder moves nothing and reports nothing.
-	if err := file.doDownload(context.Background(), series, nil, &Options{S3Client: client, idcVersions: report}, nil, nil, nil); err != nil {
+	if err := file.doDownload(context.Background(), series, nil, &Options{Output: output, S3Client: client, idcVersions: report}, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if siblings, _ := filepath.Glob(series + "--superseded-*"); len(siblings) != 1 || len(lines) != 1 {
+	if siblings, _ := filepath.Glob(legacy); len(siblings) != 1 || len(lines) != 1 {
 		t.Fatalf("re-running a current series must not move anything, got %v and %v", siblings, lines)
 	}
 }

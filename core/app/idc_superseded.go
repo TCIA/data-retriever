@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 )
@@ -51,15 +52,33 @@ func (r *idcVersionReport) summary() string {
 	if r.series == 0 {
 		return ""
 	}
-	return fmt.Sprintf("IDC has updated %d previously downloaded series; %d files from earlier versions were moved into \"--superseded-\" folders beside their series folders. Nothing was deleted.",
-		r.series, r.files)
+	return fmt.Sprintf("IDC has updated %d previously downloaded series; %d files from earlier versions were moved into the %q folder. Nothing was deleted.",
+		r.series, r.files, legacyDownloadsDir)
+}
+
+// legacyDownloadsDir sits beside "metadata" in the output folder and holds
+// every file set aside from an earlier IDC version of a series.
+const legacyDownloadsDir = "legacy_downloads"
+
+// supersededBase returns where files from an earlier version of seriesDir are
+// kept: the series' path relative to outputDir, mirrored under
+// <outputDir>/legacy_downloads, so files from different series never collide.
+// A series folder outside outputDir keeps only its own name.
+func supersededBase(outputDir, seriesDir string) string {
+	root := filepath.Join(outputDir, legacyDownloadsDir)
+	rel, err := filepath.Rel(outputDir, seriesDir)
+	if outputDir == "" || err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		rel = filepath.Base(filepath.Clean(seriesDir))
+	}
+	return filepath.Join(root, rel)
 }
 
 // moveSupersededIDCFiles moves IDC instance files in seriesDir that are not in
-// the current version's listing into a new sibling folder. Other files, such
-// as partial downloads or anything a user added, are left alone, and nothing
-// is deleted. It returns the folder used and the number of files moved.
-func moveSupersededIDCFiles(seriesDir string, current map[string]struct{}, now time.Time) (string, int, error) {
+// the current version's listing into a new folder under
+// <outputDir>/legacy_downloads. Other files, such as partial downloads or
+// anything a user added, are left alone, and nothing is deleted. It returns
+// the folder used and the number of files moved.
+func moveSupersededIDCFiles(outputDir, seriesDir string, current map[string]struct{}, now time.Time) (string, int, error) {
 	entries, err := os.ReadDir(seriesDir)
 	if os.IsNotExist(err) {
 		return "", 0, nil
@@ -80,7 +99,7 @@ func moveSupersededIDCFiles(seriesDir string, current map[string]struct{}, now t
 	if len(stale) == 0 {
 		return "", 0, nil
 	}
-	dest, err := newSupersededDir(seriesDir, now)
+	dest, err := newSupersededDir(supersededBase(outputDir, seriesDir), now)
 	if err != nil {
 		return "", 0, err
 	}
@@ -92,10 +111,13 @@ func moveSupersededIDCFiles(seriesDir string, current map[string]struct{}, now t
 	return dest, len(stale), nil
 }
 
-// newSupersededDir creates <seriesDir>--superseded-<timestamp>, adding a
-// counter if a folder with that name already exists.
-func newSupersededDir(seriesDir string, now time.Time) (string, error) {
-	base := filepath.Clean(seriesDir) + "--superseded-" + now.Format("20060102-150405")
+// newSupersededDir creates <base>--superseded-<timestamp> (and any missing
+// parent folders), adding a counter if a folder with that name already exists.
+func newSupersededDir(base string, now time.Time) (string, error) {
+	if err := os.MkdirAll(filepath.Dir(base), 0755); err != nil {
+		return "", err
+	}
+	base = filepath.Clean(base) + "--superseded-" + now.Format("20060102-150405")
 	dest := base
 	for i := 2; ; i++ {
 		err := os.Mkdir(dest, 0755)
