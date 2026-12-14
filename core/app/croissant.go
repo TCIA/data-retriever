@@ -870,13 +870,15 @@ func dedupeCroissantFiles(files []*FileInfo) []*FileInfo {
 	return result
 }
 
+const croissantHashIDPrefix = "croissant-"
+
 func stableCroissantHashID(parts ...string) string {
 	h := sha1.New()
 	for _, part := range parts {
 		_, _ = io.WriteString(h, strings.TrimSpace(part))
 		_, _ = io.WriteString(h, "|")
 	}
-	return "croissant-" + hex.EncodeToString(h.Sum(nil))
+	return croissantHashIDPrefix + hex.EncodeToString(h.Sum(nil))
 }
 
 func sanitizeCroissantPathPart(raw string) string {

@@ -108,6 +108,38 @@ func TestContentURLDownloadsFromCSVAndCroissant(t *testing.T) {
 	}
 }
 
+func TestContentURLDescriptivePathsWithMatchingShortIDs(t *testing.T) {
+	// These two URLs have identical five-character suffixes in their generated IDs.
+	manifest := "contentUrl,downloadID,WordPressDownloadID\n" +
+		"https://example.org/1108/same%20name.tif,41371,\n" +
+		"https://example.org/1592/same%20name.tif,,41371\n"
+	files, err := decodeSpreadsheet(writeTempCSV(t, manifest))
+	if err != nil || len(files) != 2 {
+		t.Fatalf("expected two direct-file jobs, got %d, err %v", len(files), err)
+	}
+	if tailUIDSegment(files[0].SeriesInstanceUID) != tailUIDSegment(files[1].SeriesInstanceUID) {
+		t.Fatal("test URLs no longer exercise a short ID collision")
+	}
+
+	out := t.TempDir()
+	options := &Options{DirectoryMode: "descriptive"}
+	paths := make(map[string]bool)
+	for _, file := range files {
+		if file.FileName != "same name.tif" || file.WordPressDownloadID != "41371" {
+			t.Fatalf("unexpected decoded filename or download ID: %q, %q", file.FileName, file.WordPressDownloadID)
+		}
+		folder := file.DcimFiles(out, options)
+		if !strings.HasSuffix(filepath.Base(folder), file.SeriesInstanceUID) {
+			t.Errorf("expected full file ID in output directory %q", folder)
+		}
+		path := filepath.Join(folder, file.FileName)
+		if paths[path] {
+			t.Fatalf("two direct-file jobs use the same output path: %s", path)
+		}
+		paths[path] = true
+	}
+}
+
 func TestContentURLManifestValidation(t *testing.T) {
 	for _, test := range []struct{ name, text, expected string }{
 		{"URI only", "objectUri\ns3://bucket/object\n", "column found"},

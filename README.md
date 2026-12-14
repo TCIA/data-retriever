@@ -200,8 +200,10 @@ invalid, or duplicate URLs produce a record-specific error.
 An optional `objectUri` (for example, `s3://bucket/path/file.nii.gz` or
 `gs://bucket/path/file.nii.gz`) is retained as metadata for use with cloud tools.
 Each record still needs an HTTPS `contentUrl`. Optional `fileName`, `sizeBytes`,
-`sha256`, `DatasetDOI`, and `LicenseURI` columns supply the local filename,
-integrity checks, and provenance.
+`sha256`, `DatasetDOI`, `LicenseURI`, and `downloadID` columns supply the local
+filename, integrity checks, and provenance. When `fileName` is absent, TDR uses
+the filename from the decoded URL path. Descriptive mode keeps the full generated
+file identifier in the output directory so files with the same name stay separate.
 
 ### Croissant Input Behavior
 
@@ -382,7 +384,8 @@ precedence; conflicting component URLs are recorded in `LicenseConflict`.
 For direct/DRS downloads with missing terms, the retriever makes a bounded,
 best-effort lookup in TCIA's WordPress download records during finalization,
 after payload transfer. Matching uses an explicit
-`WordPressDownloadID`/`download_id`, an original `ManifestURL`, or a unique original
+`downloadID` (also accepted as `WordPressDownloadID` or `download_id`), an original
+`ManifestURL`, or a unique original
 manifest filename, in that order. A renamed file without identifying metadata or
 an ambiguous filename may remain unresolved. A filename match is identified as
 such in `LicenseSource`; it is not a verification of the manifest's contents.

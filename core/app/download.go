@@ -2245,7 +2245,13 @@ func descriptiveOutputSegments(collection string, patientID string, studyDate st
 	cleanStudyDesc := sanitizePathSegment(studyDesc)
 	cleanSeriesDesc := sanitizePathSegment(seriesDesc)
 	studyUID = tailUIDSegment(studyUID)
-	seriesUID = tailUIDSegment(seriesUID)
+	// File-level Croissant and HTTPS jobs can share a basename. Keep their
+	// full generated identifier so Descriptive mode gives each file its own path.
+	if strings.HasPrefix(seriesUID, croissantHashIDPrefix) {
+		seriesUID = sanitizePathSegment(seriesUID)
+	} else {
+		seriesUID = tailUIDSegment(seriesUID)
+	}
 
 	return sanitizePathSegment(collection),
 		sanitizePathSegment(patientID),
