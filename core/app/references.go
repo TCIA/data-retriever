@@ -52,6 +52,7 @@ type citationRun struct {
 	terminal      map[string]string
 	client        *http.Client
 	resolverURL   string
+	wordPressBase string
 	pending       map[string]*pendingReference
 	crossciteBase string
 	warnings      []string
@@ -84,6 +85,9 @@ func (r *citationRun) add(name, doi, url, citation, selection, uid, downloadID s
 // addReference is used under the run lock, including while applying resolver results.
 func (r *citationRun) addReference(name, doi, url, citation, selection, uid, downloadID string) *datasetReference {
 	doi = normalizeDatasetDOI(doi)
+	if doi != "" && normalizeDatasetDOI(url) == doi {
+		url = ""
+	}
 	key := "doi:" + doi
 	if doi == "" {
 		key = "unresolved:" + normalize(name) + ":" + downloadID + ":" + url
@@ -323,12 +327,19 @@ func (r *citationRun) write(ctx context.Context, output string, runErr error) er
 	r.Lock()
 	defer r.Unlock()
 	r.warnings = nil
+	snapshotUnavailable := false
 	if ctx.Err() == nil {
 		pendingCtx, cancel := context.WithTimeout(ctx, referenceIdentityTimeout)
 		err := r.resolvePendingFiles(pendingCtx)
 		cancel()
 		if err != nil {
-			r.warnings = append(r.warnings, "File DOI lookup unavailable; references may be incomplete. The snapshot resolver service and resolver-enabled artifacts are required.")
+			snapshotUnavailable = true
+			if fallbackErr := r.resolvePendingWordPressFiles(ctx); fallbackErr != nil {
+				r.warnings = append(r.warnings, "WordPress download identity lookup unavailable.")
+			}
+			if len(r.pending) > 0 {
+				r.warnings = append(r.warnings, "File DOI lookup unavailable; some file references may be incomplete.")
+			}
 		}
 	} else {
 		for key, item := range r.pending {
@@ -349,12 +360,15 @@ func (r *citationRun) write(ctx context.Context, output string, runErr error) er
 	// remain visible in reports and logs without failing successful downloads.
 	if ctx.Err() == nil {
 		idCtx, idCancel := context.WithTimeout(ctx, referenceIdentityTimeout)
-		err := resolveReferenceIdentities(idCtx, r.client, r.resolverURL, entries)
+		usedWordPress, err := resolveReferenceIdentities(idCtx, r.client, r.resolverURL, r.wordPressBase, entries, snapshotUnavailable)
 		idCancel()
+		if usedWordPress {
+			r.warnings = append(r.warnings, "Snapshot dataset identity lookup unavailable; tried TCIA WordPress.")
+		}
 		if err != nil {
-			warning := "Snapshot dataset identity lookup unavailable; references may be incomplete."
+			warning := "WordPress dataset identity lookup unavailable; references may be incomplete."
 			if errors.Is(err, context.DeadlineExceeded) {
-				warning = "Snapshot dataset identity lookup timed out; references may be incomplete."
+				warning = "WordPress dataset identity lookup timed out; references may be incomplete."
 			}
 			r.warnings = append(r.warnings, warning)
 		}
