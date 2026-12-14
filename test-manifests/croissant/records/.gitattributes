@@ -1,0 +1,3 @@
+# The Croissant documents hash the exact bytes served by GitHub.
+*.csv text eol=lf
+*.tcia text eol=lf

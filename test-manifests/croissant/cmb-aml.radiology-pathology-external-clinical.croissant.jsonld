@@ -55,149 +55,700 @@
     "subField": "cr:subField",
     "transform": "cr:transform",
     "odrl": "http://www.w3.org/ns/odrl/2/",
-    "sdVersion": "cr:sdVersion"
+    "sdVersion": "cr:sdVersion",
+    "prov": "http://www.w3.org/ns/prov#"
   },
   "@type": "sc:Dataset",
   "@id": "https://doi.org/10.7937/PCTE-6M66",
   "conformsTo": "http://mlcommons.org/croissant/1.1",
   "name": "Cancer Moonshot Biobank - Acute Myeloid Leukemia Cancer Collection",
   "alternateName": "CMB-AML",
+  "description": "Bounded smoke test sample. The Cancer Moonshot Biobank is a National Cancer Institute initiative to support current and future investigations into drug resistance and sensitivity and other NCI-sponsored cancer research initiatives, with an aim of improving researchers' understanding of cancer and how to intervene in cancer initiation and progression. During the course of this study, biospecimens (blood and tissue removed during medical procedures) and associated data will be collected longitudinally from at least 1000 patients across at least 10 cancer types, who are receiving standard of care cancer treatment at multiple NCI Community Oncology Research Program (NCORP) sites. This collection contains de-identified radiology and histopathology imaging procured from subjects in NCI’s Cancer Moonshot Biobank - Acute Myeloid Leukemia Cancer (CMB-AML) cohort. Associated genomic, phenotypic and clinical data will be hosted by The Database of Genotypes and Phenotypes (dbGaP) and other NCI databases. A summary of Cancer Moonshot Biobank imaging efforts can be found on the Cancer Moonshot Biobank Imaging page.",
+  "url": "https://www.cancerimagingarchive.net/collection/cmb-aml/",
+  "creator": {
+    "@type": "Organization",
+    "name": "The Cancer Imaging Archive",
+    "url": "https://www.cancerimagingarchive.net/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "The Cancer Imaging Archive",
+    "url": "https://www.cancerimagingarchive.net/"
+  },
+  "includedInDataCatalog": {
+    "@type": "DataCatalog",
+    "@id": "https://www.cancerimagingarchive.net/#catalog",
+    "name": "The Cancer Imaging Archive",
+    "url": "https://www.cancerimagingarchive.net/",
+    "publisher": {
+      "@type": "Organization",
+      "name": "The Cancer Imaging Archive",
+      "url": "https://www.cancerimagingarchive.net/"
+    }
+  },
   "license": [
     "https://creativecommons.org/licenses/by/4.0/",
     "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/"
   ],
-  "citeAs": "Cancer Moonshot Biobank. (2023). Cancer Moonshoot Biobank - Acute Myeloid Leukemia (CMB-AML) (Version 8) [dataset]. The Cancer Imaging Archive. https://doi.org/10.7937/pcte-6m66",
-  "conditionsOfAccess": "Mixed open and controlled access. Review each TCIA download row for its license, access mechanism, and controlled-access requirements.",
-  "description": "Bounded Data Retriever smoke-test derivative. Only the checked-in sample records are included; full imaging cohorts, archives, optional source downloads and Aspera packages are excluded. This does not represent the complete dataset.",
-  "prov:wasDerivedFrom": {
-    "@type": "sc:CreativeWork",
-    "name": "Original TCIA Croissant regression fixture",
-    "url": "https://github.com/TCIA/data-retriever/blob/8d0d394ef63d94ead01bcdae835c7b61ceb6c196/benchmarkManifests/examples/croissant/cmb-aml.radiology-pathology-external-clinical.croissant.jsonld"
+  "citeAs": "Cancer Moonshot Biobank. (2023). Cancer Moonshot Biobank - Acute Myeloid Leukemia (CMB-AML) (Version 9) [dataset]. The Cancer Imaging Archive. https://doi.org/10.7937/pcte-6m66",
+  "keywords": [
+    "CMB-AML",
+    "Collection",
+    "CT",
+    "MR",
+    "PT",
+    "XA",
+    "Acute Myeloid Leukemia",
+    "Blood",
+    "Human"
+  ],
+  "sdPublisher": {
+    "@type": "Organization",
+    "name": "The Cancer Imaging Archive",
+    "url": "https://www.cancerimagingarchive.net/"
   },
-  "recordSet": [
+  "sdVersion": "0.1.0",
+  "isLiveDataset": true,
+  "conditionsOfAccess": "Mixed open and controlled access. Review each TCIA download row for its license, access mechanism, and controlled-access requirements.",
+  "usageInfo": [
     {
-      "@type": "cr:RecordSet",
-      "@id": "smoke-cmb-aml-idc.csv",
-      "name": "cmb-aml-idc.csv bounded payload inventory",
-      "field": [
-        {
-          "@type": "cr:Field",
-          "@id": "cmb-aml-idc.csv/SeriesInstanceUID",
-          "name": "SeriesInstanceUID",
-          "dataType": "sc:Text",
-          "source": {
-            "fileObject": {
-              "@id": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/cmb-aml-idc.csv"
-            },
-            "extract": {
-              "column": "SeriesInstanceUID"
-            }
-          }
-        }
-      ],
-      "additionalProperty": [
-        {
-          "@type": "sc:PropertyValue",
-          "name": "CSV record count",
-          "value": 1
-        },
-        {
-          "@type": "sc:PropertyValue",
-          "name": "TCIA access level",
-          "value": "open"
-        },
-        {
-          "@type": "sc:PropertyValue",
-          "name": "TCIA downstream access system",
-          "value": "Imaging Data Commons (IDC)"
-        }
-      ],
-      "license": "https://creativecommons.org/licenses/by/4.0/"
-    },
-    {
-      "@type": "cr:RecordSet",
-      "@id": "smoke-cmb-aml-ctdc.csv",
-      "name": "cmb-aml-ctdc.csv bounded payload inventory",
-      "field": [
-        {
-          "@type": "cr:Field",
-          "@id": "cmb-aml-ctdc.csv/drs_uri",
-          "name": "drs_uri",
-          "dataType": "sc:Text",
-          "source": {
-            "fileObject": {
-              "@id": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/cmb-aml-ctdc.csv"
-            },
-            "extract": {
-              "column": "drs_uri"
-            }
-          }
-        }
-      ],
-      "additionalProperty": [
-        {
-          "@type": "sc:PropertyValue",
-          "name": "CSV record count",
-          "value": 1
-        },
-        {
-          "@type": "sc:PropertyValue",
-          "name": "TCIA access level",
-          "value": "controlled"
-        },
-        {
-          "@type": "sc:PropertyValue",
-          "name": "TCIA downstream access system",
-          "value": "Clinical Translational Data Commons (CTDC)"
-        }
-      ],
-      "license": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/"
+      "@type": "CreativeWork",
+      "@id": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/",
+      "name": "TCIA Data Usage Policies and Restrictions",
+      "url": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/"
     }
   ],
   "distribution": [
     {
       "@type": "cr:FileObject",
-      "@id": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/cmb-aml-idc.csv",
-      "name": "cmb-aml-idc.csv",
-      "contentUrl": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/cmb-aml-idc.csv",
-      "encodingFormat": "text/csv",
-      "contentSize": "81 B",
-      "sha256": "8f595bd4fe1e4f39be53965dcb3b6acba8f6730e6c78524b36cd87720262f26e",
+      "@id": "file-48105",
+      "name": "cmb-aml-idc.tcia",
+      "contentUrl": "https://raw.githubusercontent.com/TCIA/data-retriever/f2b7240755633f10df311ccd40bc5ec698d5fad7/test-manifests/croissant/records/cmb-aml-idc.tcia",
+      "encodingFormat": [
+        "text/plain"
+      ],
+      "conditionsOfAccess": "Open-access TCIA data. Users must follow the listed license and TCIA Data Usage Policies and Restrictions.",
+      "usageInfo": [
+        {
+          "@type": "CreativeWork",
+          "@id": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/",
+          "name": "TCIA Data Usage Policies and Restrictions",
+          "url": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/"
+        },
+        {
+          "@type": "CreativeWork",
+          "@id": "https://creativecommons.org/licenses/by/4.0/",
+          "name": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "description": "Images (smoke test sample)",
       "license": "https://creativecommons.org/licenses/by/4.0/",
+      "dateModified": "2026-07-02",
       "additionalProperty": [
         {
-          "@type": "sc:PropertyValue",
+          "@type": "PropertyValue",
+          "name": "TCIA download id",
+          "value": "48105"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download title",
+          "value": "Images (smoke test sample)"
+        },
+        {
+          "@type": "PropertyValue",
           "name": "TCIA access level",
           "value": "open"
         },
         {
-          "@type": "sc:PropertyValue",
+          "@type": "PropertyValue",
+          "name": "TCIA download types",
+          "value": [
+            "Radiology Images"
+          ]
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA data types",
+          "value": [
+            "XA",
+            "MR",
+            "CT"
+          ]
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA file types",
+          "value": [
+            "DICOM"
+          ]
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download artifact role",
+          "value": "manifest"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA access mechanism",
+          "value": "TCIA Data Retriever"
+        },
+        {
+          "@type": "PropertyValue",
           "name": "TCIA downstream access system",
           "value": "Imaging Data Commons (IDC)"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA search system",
+          "value": "Imaging Data Commons (IDC)"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA search/access URL",
+          "value": "https://portal.imaging.datacommons.cancer.gov/explore?shared_cart=CMB-AML_v09_20260702"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download requirements",
+          "value": "Download requires the TCIA Data Retriever"
         }
-      ]
+      ],
+      "sha256": "7c8558b232a3d2e1ea23be198073d5688a6740d9b7265d5f1f15daf4bbd91aa4",
+      "contentSize": "268 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/cmb-aml-ctdc.csv",
+      "@id": "file-48107",
       "name": "cmb-aml-ctdc.csv",
       "contentUrl": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/cmb-aml-ctdc.csv",
-      "encodingFormat": "text/csv",
-      "contentSize": "83 B",
-      "sha256": "af2091f8496049bf12538b83e8772d459885e0400f93b461af300c76ba542c42",
+      "encodingFormat": [
+        "text/csv"
+      ],
+      "conditionsOfAccess": "Controlled-access TCIA data. Users must obtain authorization and follow the TCIA NIH Controlled Data Access Policy before accessing this row.",
+      "usageInfo": [
+        {
+          "@type": "CreativeWork",
+          "@id": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/",
+          "name": "TCIA Data Usage Policies and Restrictions",
+          "url": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/"
+        },
+        {
+          "@type": [
+            "CreativeWork",
+            "odrl:Offer"
+          ],
+          "@id": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+          "name": "TCIA NIH Controlled Data Access Policy",
+          "url": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+          "description": "Access requires authorization under the TCIA NIH Controlled Data Access Policy.",
+          "odrl:permission": {
+            "@type": "odrl:Permission",
+            "odrl:action": {
+              "@id": "odrl:use",
+              "name": "Use"
+            },
+            "odrl:duty": {
+              "@type": "odrl:Duty",
+              "odrl:action": {
+                "@id": "odrl:obtainConsent",
+                "name": "Obtain required access approval"
+              }
+            }
+          }
+        },
+        {
+          "@type": "CreativeWork",
+          "@id": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+          "name": "NIH Controlled Data Access Policy",
+          "url": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/"
+        }
+      ],
+      "description": "Images of the head (see Restricted License) (smoke test sample)",
       "license": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+      "dateModified": "2026-05-29",
       "additionalProperty": [
         {
-          "@type": "sc:PropertyValue",
+          "@type": "PropertyValue",
+          "name": "TCIA download id",
+          "value": "48107"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download title",
+          "value": "Images of the head (see Restricted License) (smoke test sample)"
+        },
+        {
+          "@type": "PropertyValue",
           "name": "TCIA access level",
           "value": "controlled"
         },
         {
-          "@type": "sc:PropertyValue",
+          "@type": "PropertyValue",
+          "name": "TCIA download types",
+          "value": [
+            "Radiology Images"
+          ]
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA data types",
+          "value": [
+            "CT",
+            "MR",
+            "PT"
+          ]
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA file types",
+          "value": [
+            "DICOM"
+          ]
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download artifact role",
+          "value": "manifest"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA access mechanism",
+          "value": "TCIA Data Retriever"
+        },
+        {
+          "@type": "PropertyValue",
           "name": "TCIA downstream access system",
           "value": "Clinical Translational Data Commons (CTDC)"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA search system",
+          "value": "Clinical Translational Data Commons (CTDC)"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA search/access URL",
+          "value": "https://clinical.datacommons.cancer.gov/?cid=eb_govdel#/study/NCT04314401"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "TCIA download requirements",
+          "value": "Download requires the TCIA Data Retriever"
         }
-      ]
+      ],
+      "sha256": "af2091f8496049bf12538b83e8772d459885e0400f93b461af300c76ba542c42",
+      "contentSize": "83 B"
     }
-  ]
+  ],
+  "recordSet": [
+    {
+      "@type": "cr:RecordSet",
+      "@id": "download-48105",
+      "name": "Images (smoke test sample)",
+      "description": "Bounded smoke test sample derived from the TCIA catalog access record 48105.",
+      "dataType": "sc:DataDownload",
+      "key": {
+        "@id": "download-48105/download_id"
+      },
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/download_id",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/download_url",
+          "dataType": "sc:URL"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/search_url",
+          "dataType": "sc:URL"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/file_object_id",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/download_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/data_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/file_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/download_artifact_role",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/access_mechanism",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/downstream_access_system",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/search_system",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/access_level",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/license_label",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/license_url",
+          "dataType": "sc:URL"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48105/download_requirements",
+          "dataType": "sc:Text"
+        }
+      ],
+      "data": [
+        {
+          "download-48105/download_id": "48105",
+          "download-48105/download_url": "https://raw.githubusercontent.com/TCIA/data-retriever/f2b7240755633f10df311ccd40bc5ec698d5fad7/test-manifests/croissant/records/cmb-aml-idc.tcia",
+          "download-48105/search_url": "https://portal.imaging.datacommons.cancer.gov/explore?shared_cart=CMB-AML_v09_20260702",
+          "download-48105/file_object_id": "file-48105",
+          "download-48105/download_types": [
+            "Radiology Images"
+          ],
+          "download-48105/data_types": [
+            "XA",
+            "MR",
+            "CT"
+          ],
+          "download-48105/file_types": [
+            "DICOM"
+          ],
+          "download-48105/download_artifact_role": "manifest",
+          "download-48105/access_mechanism": "TCIA Data Retriever",
+          "download-48105/downstream_access_system": "Imaging Data Commons (IDC)",
+          "download-48105/search_system": "Imaging Data Commons (IDC)",
+          "download-48105/access_level": "open",
+          "download-48105/license_label": "CC BY 4.0",
+          "download-48105/license_url": "https://creativecommons.org/licenses/by/4.0/",
+          "download-48105/download_requirements": "Download requires the TCIA Data Retriever"
+        }
+      ],
+      "conditionsOfAccess": "Open-access TCIA data. Users must follow the listed license and TCIA Data Usage Policies and Restrictions.",
+      "usageInfo": [
+        {
+          "@type": "CreativeWork",
+          "@id": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/",
+          "name": "TCIA Data Usage Policies and Restrictions",
+          "url": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/"
+        },
+        {
+          "@type": "CreativeWork",
+          "@id": "https://creativecommons.org/licenses/by/4.0/",
+          "name": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "prov:wasGeneratedBy": {
+        "@id": "#smoke-test-derivation"
+      }
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "download-48107",
+      "name": "Images of the head (see Restricted License) (smoke test sample)",
+      "description": "Bounded smoke test sample derived from the TCIA catalog access record 48107.",
+      "dataType": "sc:DataDownload",
+      "key": {
+        "@id": "download-48107/download_id"
+      },
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/download_id",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/download_url",
+          "dataType": "sc:URL"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/search_url",
+          "dataType": "sc:URL"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/file_object_id",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/download_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/data_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/file_types",
+          "dataType": "sc:Text",
+          "isArray": true
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/download_artifact_role",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/access_mechanism",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/downstream_access_system",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/search_system",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/access_level",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/license_label",
+          "dataType": "sc:Text"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/license_url",
+          "dataType": "sc:URL"
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "download-48107/download_requirements",
+          "dataType": "sc:Text"
+        }
+      ],
+      "data": [
+        {
+          "download-48107/download_id": "48107",
+          "download-48107/download_url": "https://raw.githubusercontent.com/TCIA/data-retriever/09828f916cf868c357968aa2bbf4cf36727178ce/test-manifests/croissant/records/cmb-aml-ctdc.csv",
+          "download-48107/search_url": "https://clinical.datacommons.cancer.gov/?cid=eb_govdel#/study/NCT04314401",
+          "download-48107/file_object_id": "file-48107",
+          "download-48107/download_types": [
+            "Radiology Images"
+          ],
+          "download-48107/data_types": [
+            "CT",
+            "MR",
+            "PT"
+          ],
+          "download-48107/file_types": [
+            "DICOM"
+          ],
+          "download-48107/download_artifact_role": "manifest",
+          "download-48107/access_mechanism": "TCIA Data Retriever",
+          "download-48107/downstream_access_system": "Clinical Translational Data Commons (CTDC)",
+          "download-48107/search_system": "Clinical Translational Data Commons (CTDC)",
+          "download-48107/access_level": "controlled",
+          "download-48107/license_label": "NIH Controlled Data Access Policy",
+          "download-48107/license_url": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+          "download-48107/download_requirements": "Download requires the TCIA Data Retriever"
+        }
+      ],
+      "conditionsOfAccess": "Controlled-access TCIA data. Users must obtain authorization and follow the TCIA NIH Controlled Data Access Policy before accessing this row.",
+      "usageInfo": [
+        {
+          "@type": "CreativeWork",
+          "@id": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/",
+          "name": "TCIA Data Usage Policies and Restrictions",
+          "url": "https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/"
+        },
+        {
+          "@type": [
+            "CreativeWork",
+            "odrl:Offer"
+          ],
+          "@id": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+          "name": "TCIA NIH Controlled Data Access Policy",
+          "url": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+          "description": "Access requires authorization under the TCIA NIH Controlled Data Access Policy.",
+          "odrl:permission": {
+            "@type": "odrl:Permission",
+            "odrl:action": {
+              "@id": "odrl:use",
+              "name": "Use"
+            },
+            "odrl:duty": {
+              "@type": "odrl:Duty",
+              "odrl:action": {
+                "@id": "odrl:obtainConsent",
+                "name": "Obtain required access approval"
+              }
+            }
+          }
+        },
+        {
+          "@type": "CreativeWork",
+          "@id": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/",
+          "name": "NIH Controlled Data Access Policy",
+          "url": "https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/"
+        }
+      ],
+      "prov:wasGeneratedBy": {
+        "@id": "#smoke-test-derivation"
+      }
+    }
+  ],
+  "sameAs": [
+    "https://doi.org/10.7937/PCTE-6M66"
+  ],
+  "identifier": [
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA short title",
+      "value": "CMB-AML"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA dataset type",
+      "value": "Collection"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "DOI",
+      "value": "10.7937/PCTE-6M66"
+    }
+  ],
+  "dateModified": "2026-07-02",
+  "datePublished": "2023-06-12",
+  "version": "9",
+  "citation": [
+    {
+      "@type": "CreativeWork",
+      "name": "The Cancer Moonshot Biobank program requests that publications using data from this program include the following statement: “ Data used in this publication were generated by the National Cancer Institute’s Cancer Moonshot Biobank .”"
+    }
+  ],
+  "additionalProperty": [
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA access level",
+      "value": "mixed"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA license status",
+      "value": "Mixed open/controlled"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA subjects",
+      "value": "16"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA program",
+      "value": "program_name: CMB; related_collections: CMB-AML; CMB-CRC; CMB-GEC; CMB-LCA; CMB-MEL; CMB-MML; CMB-PCA; CMB-BRCA; CMB-OV"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA downstream access systems",
+      "value": [
+        "Imaging Data Commons (IDC)",
+        "Clinical Translational Data Commons (CTDC)",
+        "Aspera"
+      ]
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA search systems",
+      "value": [
+        "Imaging Data Commons (IDC)",
+        "Clinical Translational Data Commons (CTDC)",
+        "PathDB"
+      ]
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "Croissant generator",
+      "value": "tcia-croissant-prototype/0.1.0"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA snapshot schema version",
+      "value": "9"
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA external resources",
+      "value": [
+        "Clinical",
+        "Genomics"
+      ]
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA has external clinical resource",
+      "value": true
+    },
+    {
+      "@type": "PropertyValue",
+      "name": "TCIA has TCIA clinical download",
+      "value": false
+    }
+  ],
+  "subjectOf": {
+    "@type": [
+      "sc:CreativeWork",
+      "prov:Entity"
+    ],
+    "name": "Bounded TCIA Data Retriever smoke test JSON-LD",
+    "encodingFormat": "application/ld+json",
+    "prov:wasDerivedFrom": {
+      "@id": "https://raw.githubusercontent.com/kirbyju/tcia-croissant-odrl/6ef2ba4f824be4cf8d99e07828dc8037db14d270/catalog/collections/cmb-aml/croissant.jsonld"
+    },
+    "prov:wasGeneratedBy": {
+      "@id": "#smoke-test-derivation",
+      "@type": "prov:Activity",
+      "name": "Bounded smoke test selection"
+    }
+  }
 }
