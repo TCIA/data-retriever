@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -43,13 +45,20 @@ func TestIDCScopedLookup(t *testing.T) {
 				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 					t.Error(err)
 				}
-				if tc.name == "missing" && strings.Contains(request.SQL, "FROM prior_versions_index WHERE series_aws_url IN (?)") {
-					if !slices.Equal(request.Params, []string{uri}) {
-						t.Errorf("unscoped history request: %+v", request)
+				switch {
+				case tc.name == "missing" && strings.Contains(request.SQL, "FROM prior_versions_index WHERE SeriesInstanceUID IN (?)"):
+					if !slices.Equal(request.Params, []string{uid}) {
+						t.Errorf("unscoped UID history request: %+v", request)
 					}
-				} else if !strings.Contains(request.SQL, `FROM "index" WHERE SeriesInstanceUID IN (?) OR series_aws_url IN (?)`) ||
-					!slices.Equal(request.Params, []string{uid, uri}) {
-					t.Errorf("unscoped IDC request: %+v", request)
+				case tc.name == "missing" && strings.Contains(request.SQL, "FROM prior_versions_index WHERE series_aws_url IN (?)"):
+					if !slices.Equal(request.Params, []string{uri}) {
+						t.Errorf("unscoped locator history request: %+v", request)
+					}
+				default:
+					if !strings.Contains(request.SQL, `FROM "index" WHERE SeriesInstanceUID IN (?) OR series_aws_url IN (?)`) ||
+						!slices.Equal(request.Params, []string{uid, uri}) {
+						t.Errorf("unscoped current IDC request: %+v", request)
+					}
 				}
 				w.WriteHeader(tc.status)
 				_ = json.NewEncoder(w).Encode(map[string]any{"rows": tc.rows, "row_count": len(tc.rows), "truncated": tc.truncated})
@@ -97,6 +106,13 @@ func TestIDCHistoricalLookupsPreserveExactRevision(t *testing.T) {
 			t.Error(err)
 		}
 		row := SeriesMetadata{SeriesInstanceUID: uid, SeriesAWSURL: currentURI, SeriesDescription: "current"}
+		if strings.Contains(request.SQL, "FROM prior_versions_index WHERE SeriesInstanceUID IN (?)") {
+			if !slices.Equal(request.Params, []string{missingUID}) {
+				t.Errorf("unexpected history UID selection: %v", request.Params)
+			}
+			_, _ = w.Write([]byte(`{"rows":[],"row_count":0,"truncated":false}`))
+			return
+		}
 		if strings.Contains(request.SQL, "FROM prior_versions_index WHERE series_aws_url IN (?,?)") {
 			if !slices.Equal(request.Params, []string{oldURI, withdrawnURI}) {
 				t.Errorf("unexpected history selection: %v", request.Params)
@@ -183,7 +199,72 @@ func TestIDCScopedLookupBatchesOnlyRequestedSeries(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if !slices.Equal(batchSizes, []int{200, 51}) {
+	if !slices.Equal(batchSizes, []int{200, 200, 51, 51}) {
 		t.Fatalf("unexpected batch sizes: %v", batchSizes)
+	}
+}
+
+func TestLegacyManifestPrefersIDCBeforeNBIA(t *testing.T) {
+	const (
+		currentUID = "1.2.3"
+		historyUID = "1.2.4"
+		missingUID = "1.2.5"
+		currentURI = "s3://idc-open-data/current/*"
+		revision   = "5c265262-b357-4636-8c3f-7279646c17fe"
+		historyURI = "s3://idc-open-data/" + revision + "/*"
+	)
+	for _, historyStatus := range []int{http.StatusOK, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(historyStatus), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var request struct {
+					SQL    string
+					Params []string
+				}
+				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+					t.Error(err)
+				}
+				row := SeriesMetadata{SeriesInstanceUID: currentUID, SeriesAWSURL: currentURI}
+				if strings.Contains(request.SQL, "FROM prior_versions_index WHERE") {
+					if !slices.Equal(request.Params, []string{historyUID, missingUID}) ||
+						!strings.Contains(request.SQL, "PARTITION BY SeriesInstanceUID") ||
+						!strings.Contains(request.SQL, "ORDER BY max_idc_version DESC") {
+						t.Errorf("expected newest historical revision for unmatched UIDs: %+v", request)
+					}
+					if historyStatus != http.StatusOK {
+						w.WriteHeader(historyStatus)
+						return
+					}
+					row = SeriesMetadata{SeriesInstanceUID: historyUID, SeriesAWSURL: historyURI, CRDCSeriesUUID: revision}
+				} else if !slices.Equal(request.Params, []string{currentUID, historyUID, missingUID}) {
+					t.Errorf("unexpected current UID selection: %v", request.Params)
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"rows": []SeriesMetadata{row}, "row_count": 1, "truncated": false})
+			}))
+			defer server.Close()
+
+			dir := t.TempDir()
+			manifest := filepath.Join(dir, "legacy.tcia")
+			if err := os.WriteFile(manifest, []byte(strings.Join([]string{currentUID, historyUID, missingUID}, "\n")), 0600); err != nil {
+				t.Fatal(err)
+			}
+			jobs, _, fallback, err := decodeS5cmd(context.Background(), server.Client(), manifest, dir, nil,
+				Callbacks{}, &Options{idcRESTURL: server.URL})
+			if historyStatus != http.StatusOK {
+				if err == nil || !strings.Contains(err.Error(), "historical IDC series") || len(fallback) != 0 {
+					t.Fatalf("expected a history error without NBIA fallback, got %v with fallback %v", err, fallback)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(fallback, []string{missingUID}) {
+				t.Fatalf("unexpected NBIA fallback: %v", fallback)
+			}
+			if len(jobs) != 2 || jobs[0].OriginalS5cmdURI != currentURI || jobs[1].OriginalS5cmdURI != historyURI ||
+				!strings.HasSuffix(jobs[1].S5cmdManifestPath, "--"+revision) {
+				t.Fatalf("expected current and retained IDC jobs, got %+v", jobs)
+			}
+		})
 	}
 }

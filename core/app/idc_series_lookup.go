@@ -125,14 +125,25 @@ func loadIDCMetadata(ctx context.Context, client *http.Client, callbacks Callbac
 		if err := queryIDCScopedREST(ctx, client, sqlURL, batch, false, metadata, byUID); err != nil {
 			return nil, nil, err
 		}
-		var missingLocators []idcSelector
+		var missingUIDs, missingLocators []idcSelector
 		for _, selector := range batch {
-			if selector.Kind == "s3_uri" && metadata[selector.Value] == nil {
-				missingLocators = append(missingLocators, selector)
+			switch selector.Kind {
+			case "uid":
+				if byUID[selector.Value] == "" {
+					missingUIDs = append(missingUIDs, selector)
+				}
+			case "s3_uri":
+				if metadata[selector.Value] == nil {
+					missingLocators = append(missingLocators, selector)
+				}
 			}
 		}
-		if len(missingLocators) > 0 {
-			if err := queryIDCScopedREST(ctx, client, sqlURL, missingLocators, true, metadata, byUID); err != nil {
+		// Exact locators keep their requested revision. Only UID lookups select the newest one.
+		for _, missing := range [][]idcSelector{missingUIDs, missingLocators} {
+			if len(missing) == 0 {
+				continue
+			}
+			if err := queryIDCScopedREST(ctx, client, sqlURL, missing, true, metadata, byUID); err != nil {
 				return nil, nil, fmt.Errorf("historical IDC series: %w", err)
 			}
 		}
@@ -166,9 +177,15 @@ func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint strin
 	where := strings.Join(conditions, " OR ")
 	query := "SELECT " + strings.Join(columns, ",") + ` FROM "index" WHERE ` + where
 	if historical {
-		// The same stored revision can span multiple release intervals.
-		query = "SELECT DISTINCT h.*, citation.source_DOI, citation.analysis_result_id FROM (SELECT " +
-			idcHistoryColumns + " FROM prior_versions_index WHERE " + where + idcHistoryCitationJoin
+		history := "SELECT " + idcHistoryColumns + " FROM prior_versions_index WHERE " + where
+		if inputs[0].Kind == "uid" {
+			// A stored revision can span multiple release intervals. Rank by its latest release.
+			history += ` QUALIFY ROW_NUMBER() OVER (
+				PARTITION BY SeriesInstanceUID
+				ORDER BY max_idc_version DESC NULLS LAST, min_idc_version DESC NULLS LAST, series_aws_url
+			) = 1`
+		}
+		query = "SELECT DISTINCT h.*, citation.source_DOI, citation.analysis_result_id FROM (" + history + idcHistoryCitationJoin
 	}
 	request := map[string]any{
 		"sql":      query,
