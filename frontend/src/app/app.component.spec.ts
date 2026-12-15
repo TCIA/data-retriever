@@ -36,6 +36,7 @@ describe('AppComponent manifest file drops', () => {
         expect(useDropTarget).toBeFalse();
       }),
       OnFileDropOff: jasmine.createSpy(),
+      BrowserOpenURL: jasmine.createSpy(),
     };
     host.go = { main: { App: backend } };
     host.runtime = runtime;
@@ -51,6 +52,20 @@ describe('AppComponent manifest file drops', () => {
     component.ngOnDestroy();
     (window as any).go = originalGo;
     (window as any).runtime = originalRuntime;
+  });
+
+  it('opens each link under the terms in the system browser', () => {
+    const cases: Array<[string, string]> = [
+      [component.termsLinks.dataUsage, 'https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/'],
+      [component.termsLinks.privacy, 'https://www.cancerimagingarchive.net/privacy-notice/'],
+      [component.termsLinks.nihControlledAccess, 'https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/'],
+    ];
+    for (const [url, expected] of cases) {
+      const event = new MouseEvent('click', { cancelable: true });
+      component.openTermsLink(event, url);
+      expect(event.defaultPrevented).toBeTrue();
+      expect(runtime['BrowserOpenURL']).toHaveBeenCalledWith(expected);
+    }
   });
 
   for (const extension of ['tcia', 's5cmd', 'csv', 'tsv', 'xlsx', 'JSON', 'jsonld']) {

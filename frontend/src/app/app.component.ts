@@ -28,6 +28,12 @@ import { DownloadStatusService } from './services/download-status.service';
 import { RunState, RunOptions } from './models/run-state.model';
 import { EventsOn, BrowserOpenURL, WindowSetBackgroundColour, OnFileDrop, OnFileDropOff } from '../../wailsjs/runtime/runtime';
 
+export const TERMS_LINKS = {
+  dataUsage: 'https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/',
+  privacy: 'https://www.cancerimagingarchive.net/privacy-notice/',
+  nihControlledAccess: 'https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/',
+} as const;
+
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
@@ -588,12 +594,21 @@ export class AppComponent implements OnInit, OnDestroy {
     BrowserOpenURL(this.updateUrl);
   }
 
+  readonly termsLinks = TERMS_LINKS;
+
   openNIHLink() {
-    BrowserOpenURL('https://www.cancerimagingarchive.net/nih-controlled-data-access-policy/');
+    BrowserOpenURL(TERMS_LINKS.nihControlledAccess);
   }
 
   openDUALink() {
-    BrowserOpenURL('https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/');
+    BrowserOpenURL(TERMS_LINKS.dataUsage);
+  }
+
+  // The links in the terms are real anchors so they can be focused and read
+  // by screen readers, but they open in the system browser, not the app window.
+  openTermsLink(event: Event, url: string) {
+    event.preventDefault();
+    BrowserOpenURL(url);
   }
 
   // ── Per-run controls ───────────────────────────────────────────────────────

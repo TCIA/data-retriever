@@ -2,20 +2,21 @@
 
   <!-- License Agreement Modal -->
   <div class="advanced-settings-overlay" *ngIf="!licenseAgreed"
-       role="dialog" aria-modal="true" aria-label="License Agreement">
+       role="dialog" aria-modal="true" aria-labelledby="terms-title">
     <div class="advanced-settings-modal">
       <div class="advanced-settings-header">
-        <span>Data Usage Agreement</span>
+        <span id="terms-title">TCIA Data Retriever Terms</span>
       </div>
       <div class="advanced-settings-body">
         <div class="license-scroll">
-          <p class="license-text">
-            Please review the TCIA Data Usage Policies and Restrictions before proceeding.
-            You must agree to the terms of this policy to download data.
-          </p>
-          <p class="license-text">
-            <span class="link" (click)="openDUALink()">https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/</span>
-          </p>
+          <p class="license-text">By clicking "I Agree" and using TCIA Data Retriever, you agree to TCIA's Data Usage Policies and Restrictions, and acknowledge the Privacy Policy, which are incorporated by reference. You also agree to follow all dataset-specific license terms and to cite the specific TCIA dataset(s), accession number(s), DOI(s), and NIH-designated repository/repositories as required. You will not attempt to re-identify or contact any research participant, link or combine TCIA data with other data to identify any participant, or use TCIA data for facial reconstruction or biometric recognition. You will comply with applicable U.S. laws, including export control and sanctions laws and the DOJ Data Security Program rule (28 C.F.R. Part 202). TCIA may restrict or block access to TCIA Data Retriever or TCIA data to comply with applicable law. The data are provided "as is," without warranties of any kind. If you do not agree to these terms, do not click "I Agree" or use TCIA Data Retriever.</p>
+          <p class="license-text">TCIA Data Retriever may send anonymous download metrics to TCIA to help us understand dataset usage and improve download reliability. These metrics are limited to public dataset/file identifiers, manifest type, download status, file counts, byte counts, Retriever version, and broad operating system information. TCIA does not collect your name, email address, account identifier, institution, local file paths, authentication tokens, device identifier, or precise location in these metrics, and does not use them to identify individual users or institutions.</p>
+          <p class="license-text">Controlled-access data are not hosted by TCIA. Access requests and authentication for those datasets are handled through dbGaP and NCI Cancer Research Data Commons.</p>
+          <div class="license-links">
+            <a class="link" [href]="termsLinks.dataUsage" (click)="openTermsLink($event, termsLinks.dataUsage)">Data Usage Policies and Restrictions</a>
+            <a class="link" [href]="termsLinks.privacy" (click)="openTermsLink($event, termsLinks.privacy)">Privacy Policy</a>
+            <a class="link" [href]="termsLinks.nihControlledAccess" (click)="openTermsLink($event, termsLinks.nihControlledAccess)">NIH Controlled Data Access Policy</a>
+          </div>
         </div>
       </div>
       <div class="action-bar" style="justify-content: flex-end;">
