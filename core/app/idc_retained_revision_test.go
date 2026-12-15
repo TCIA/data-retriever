@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -56,7 +57,7 @@ func retainedRevisionServer(t *testing.T, historyStatus int) (*httptest.Server, 
 			if !slices.Equal(request.Params, []string{retainedRetiredUID, retainedUnknownUID}) {
 				t.Errorf("retained revisions must be requested only for UIDs missing from the current release: %v", request.Params)
 			}
-			if !strings.Contains(request.SQL, "PARTITION BY SeriesInstanceUID ORDER BY max_idc_version DESC") ||
+			if !strings.Contains(request.SQL, "PARTITION BY SeriesInstanceUID ORDER BY max_idc_version DESC NULLS LAST") ||
 				!strings.Contains(request.SQL, "WHERE idc_revision_rank = 1") {
 				t.Errorf("retained-revision query must keep only the newest revision of each UID: %s", request.SQL)
 			}
@@ -136,5 +137,44 @@ func TestFailedRetainedRevisionLookupStopsInsteadOfFallingBackToNBIA(t *testing.
 		Callbacks{Stdout: func(string) {}, Stderr: func(string) {}}, &Options{idcRESTURL: server.URL})
 	if err == nil || !strings.Contains(err.Error(), "historical IDC series") || len(jobs) != 0 || len(nbia) != 0 {
 		t.Fatalf("a failed history lookup must stop the run, got jobs %v, NBIA %v, err %v", jobs, nbia, err)
+	}
+}
+
+// Adapted from PR #26: a legacy .tcia manifest of bare UIDs resolves current
+// series first, then retained revisions, and sends only the rest to NBIA. When
+// the history lookup fails, nothing is rerouted to NBIA.
+func TestLegacyManifestPrefersIDCBeforeNBIA(t *testing.T) {
+	for _, historyStatus := range []int{0, http.StatusServiceUnavailable} {
+		name := "history available"
+		if historyStatus != 0 {
+			name = "history unavailable"
+		}
+		t.Run(name, func(t *testing.T) {
+			server, _ := retainedRevisionServer(t, historyStatus)
+			dir := t.TempDir()
+			manifest := filepath.Join(dir, "legacy.tcia")
+			body := strings.Join([]string{retainedCurrentUID, retainedRetiredUID, retainedUnknownUID}, "\n")
+			if err := os.WriteFile(manifest, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			jobs, _, nbia, err := decodeS5cmd(context.Background(), server.Client(), manifest, dir, nil,
+				Callbacks{Stdout: func(string) {}, Stderr: func(string) {}}, &Options{idcRESTURL: server.URL})
+			if historyStatus != 0 {
+				if err == nil || !strings.Contains(err.Error(), "historical IDC series") || len(jobs) != 0 || len(nbia) != 0 {
+					t.Fatalf("expected a history error without NBIA fallback, got jobs %v, NBIA %v, err %v", jobs, nbia, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(nbia, []string{retainedUnknownUID}) {
+				t.Fatalf("only the UID absent from both IDC indexes may fall back to NBIA, got %v", nbia)
+			}
+			if len(jobs) != 2 || jobs[0].OriginalS5cmdURI != retainedCurrentURI || jobs[1].OriginalS5cmdURI != retainedRetiredURI ||
+				!strings.HasSuffix(jobs[1].S5cmdManifestPath, "--"+retainedRevision) {
+				t.Fatalf("expected current and retained IDC jobs, got %+v", jobs)
+			}
+		})
 	}
 }

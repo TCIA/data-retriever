@@ -86,10 +86,11 @@ const (
 )
 
 // idcNewestRetainedRevision keeps one prior_versions_index row per requested
-// UID: the revision that stayed in IDC through the latest release. The other
-// keys only make the choice deterministic.
+// UID: the revision that stayed in IDC through the latest release. A row with
+// no recorded release never outranks one that has it, whatever the database's
+// default null ordering. The other keys only make the choice deterministic.
 const idcNewestRetainedRevision = "ROW_NUMBER() OVER (PARTITION BY SeriesInstanceUID " +
-	"ORDER BY max_idc_version DESC, min_idc_version DESC, crdc_series_uuid) AS idc_revision_rank"
+	"ORDER BY max_idc_version DESC NULLS LAST, min_idc_version DESC NULLS LAST, crdc_series_uuid) AS idc_revision_rank"
 
 type idcSelector struct {
 	Kind  string

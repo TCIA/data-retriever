@@ -216,7 +216,7 @@ func decodeS5cmd(ctx context.Context, client *http.Client, filePath string, outp
 	if len(entries) > 0 {
 		defer callbacks.reportIDCPreparation("")
 	}
-	seriesMeta, nbiaLookup, err := loadIDCMetadata(ctx, client, callbacks, requestedUIDs, requestedURIs, options)
+	seriesMeta, idcByUID, err := loadIDCMetadata(ctx, client, callbacks, requestedUIDs, requestedURIs, options)
 	if err != nil {
 		return nil, 0, nil, err
 	}
@@ -233,7 +233,7 @@ func decodeS5cmd(ctx context.Context, client *http.Client, filePath string, outp
 		}
 		uri := entry.uri
 		if entry.uid != "" {
-			uri = nbiaLookup[entry.uid]
+			uri = idcByUID[entry.uid]
 		}
 		fi, isNew, found := buildS5cmdFileInfo(uri, seriesMeta, outputDir, processedSeries, options)
 		if !found {
@@ -288,7 +288,7 @@ func decodeSpreadsheetSplit(ctx context.Context, client *http.Client, filePath s
 	if len(requestedUIDs) > 0 {
 		defer callbacks.reportIDCPreparation("")
 	}
-	seriesMeta, nbiaLookup, err := loadIDCMetadata(ctx, client, callbacks, requestedUIDs, nil, options)
+	seriesMeta, idcByUID, err := loadIDCMetadata(ctx, client, callbacks, requestedUIDs, nil, options)
 	if err != nil {
 		return nil, 0, nil, err
 	}
@@ -312,7 +312,7 @@ func decodeSpreadsheetSplit(ctx context.Context, client *http.Client, filePath s
 		}
 		seen[uid] = struct{}{}
 
-		originalURI := nbiaLookup[uid]
+		originalURI := idcByUID[uid]
 		if originalURI == "" {
 			tciaFallbackUIDs = append(tciaFallbackUIDs, uid)
 			continue
