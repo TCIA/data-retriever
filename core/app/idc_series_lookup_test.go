@@ -47,6 +47,10 @@ func TestIDCScopedLookup(t *testing.T) {
 					if !slices.Equal(request.Params, []string{uri}) {
 						t.Errorf("unscoped history request: %+v", request)
 					}
+				} else if tc.name == "missing" && strings.Contains(request.SQL, "FROM prior_versions_index WHERE SeriesInstanceUID IN (?)") {
+					if !slices.Equal(request.Params, []string{uid}) {
+						t.Errorf("unscoped retained-revision request: %+v", request)
+					}
 				} else if !strings.Contains(request.SQL, `FROM "index" WHERE SeriesInstanceUID IN (?) OR series_aws_url IN (?)`) ||
 					!slices.Equal(request.Params, []string{uid, uri}) {
 					t.Errorf("unscoped IDC request: %+v", request)
@@ -107,6 +111,14 @@ func TestIDCHistoricalLookupsPreserveExactRevision(t *testing.T) {
 			}
 			row = SeriesMetadata{SeriesInstanceUID: uid, SeriesAWSURL: oldURI, CRDCSeriesUUID: revision,
 				SourceDOI: analysisDOI, AnalysisResultID: analysisID}
+		} else if strings.Contains(request.SQL, "FROM prior_versions_index WHERE SeriesInstanceUID IN (?)") {
+			// Only the UID missing from the current release is looked up, and
+			// IDC retained no revision of it.
+			if !slices.Equal(request.Params, []string{missingUID}) {
+				t.Errorf("unexpected retained-revision selection: %v", request.Params)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"rows": []SeriesMetadata{}, "row_count": 0, "truncated": false})
+			return
 		} else if !strings.Contains(request.SQL, `FROM "index" WHERE`) {
 			t.Errorf("unexpected SQL: %s", request.SQL)
 		}
@@ -183,7 +195,9 @@ func TestIDCScopedLookupBatchesOnlyRequestedSeries(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if !slices.Equal(batchSizes, []int{200, 51}) {
+	// Each batch is checked against the current release, then its misses
+	// against the revisions IDC retained.
+	if !slices.Equal(batchSizes, []int{200, 200, 51, 51}) {
 		t.Fatalf("unexpected batch sizes: %v", batchSizes)
 	}
 }

@@ -72,6 +72,25 @@ var (
 	idcSeriesUUIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$`)
 )
 
+// idcLookup names the IDC table a scoped query reads and how it picks rows.
+type idcLookup int
+
+const (
+	// idcCurrent reads the current release.
+	idcCurrent idcLookup = iota
+	// idcExactRevision reads the revision named by an exact storage locator.
+	idcExactRevision
+	// idcRetainedRevision reads the newest revision IDC retained for a
+	// SeriesInstanceUID that is no longer in the current release.
+	idcRetainedRevision
+)
+
+// idcNewestRetainedRevision keeps one prior_versions_index row per requested
+// UID: the revision that stayed in IDC through the latest release. The other
+// keys only make the choice deterministic.
+const idcNewestRetainedRevision = "ROW_NUMBER() OVER (PARTITION BY SeriesInstanceUID " +
+	"ORDER BY max_idc_version DESC, min_idc_version DESC, crdc_series_uuid) AS idc_revision_rank"
+
 type idcSelector struct {
 	Kind  string
 	Value string
@@ -119,29 +138,61 @@ func loadIDCMetadata(ctx context.Context, client *http.Client, callbacks Callbac
 		client = http.DefaultClient
 	}
 	callbacks.reportIDCPreparation("Resolving IDC series metadata…")
+	retained := 0
 	for offset := 0; offset < len(selectors); offset += idcRESTBatchSize {
 		end := min(offset+idcRESTBatchSize, len(selectors))
 		batch := selectors[offset:end]
-		if err := queryIDCScopedREST(ctx, client, sqlURL, batch, false, metadata, byUID); err != nil {
+		if err := queryIDCScopedREST(ctx, client, sqlURL, batch, idcCurrent, metadata, byUID); err != nil {
 			return nil, nil, err
 		}
-		var missingLocators []idcSelector
+		var missingLocators, missingUIDs []idcSelector
 		for _, selector := range batch {
-			if selector.Kind == "s3_uri" && metadata[selector.Value] == nil {
+			switch {
+			case selector.Kind == "s3_uri" && metadata[selector.Value] == nil:
 				missingLocators = append(missingLocators, selector)
+			case selector.Kind == "uid" && byUID[selector.Value] == "":
+				missingUIDs = append(missingUIDs, selector)
 			}
 		}
 		if len(missingLocators) > 0 {
-			if err := queryIDCScopedREST(ctx, client, sqlURL, missingLocators, true, metadata, byUID); err != nil {
+			if err := queryIDCScopedREST(ctx, client, sqlURL, missingLocators, idcExactRevision, metadata, byUID); err != nil {
 				return nil, nil, fmt.Errorf("historical IDC series: %w", err)
+			}
+		}
+		// A UID that left the current release still resolves to the revision
+		// IDC retained for it. Only a UID that neither index knows is returned
+		// unresolved, which is what sends it to NBIA; a failed query stops the
+		// run instead, so an IDC outage never reroutes series to NBIA.
+		if len(missingUIDs) > 0 {
+			if err := queryIDCScopedREST(ctx, client, sqlURL, missingUIDs, idcRetainedRevision, metadata, byUID); err != nil {
+				return nil, nil, fmt.Errorf("historical IDC series: %w", err)
+			}
+			for _, selector := range missingUIDs {
+				if uri := byUID[selector.Value]; uri != "" {
+					retained++
+					logger.Infof("Series %s is not in the current IDC release; using the newest revision IDC retained: %s",
+						selector.Value, uri)
+				}
 			}
 		}
 		callbacks.reportIDCPreparation(fmt.Sprintf("Resolved IDC metadata · %d / %d selectors checked", end, len(selectors)))
 	}
+	if retained > 0 {
+		callbacks.emitStdout(fmt.Sprintf("%d %s not in the current IDC release; downloading the newest revision IDC retained for %s.\n",
+			retained, pluralIDC(retained, "series is", "series are"), pluralIDC(retained, "it", "each")))
+	}
 	return metadata, byUID, nil
 }
 
-func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint string, inputs []idcSelector, historical bool, metadata map[string]*SeriesMetadata, byUID map[string]string) error {
+func pluralIDC(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint string, inputs []idcSelector, lookup idcLookup, metadata map[string]*SeriesMetadata, byUID map[string]string) error {
+	historical := lookup != idcCurrent
 	var conditions []string
 	var params []string
 	for _, key := range []struct{ kind, column string }{{"uid", "SeriesInstanceUID"}, {"s3_uri", "series_aws_url"}} {
@@ -165,10 +216,15 @@ func queryIDCScopedREST(ctx context.Context, client *http.Client, endpoint strin
 	}
 	where := strings.Join(conditions, " OR ")
 	query := "SELECT " + strings.Join(columns, ",") + ` FROM "index" WHERE ` + where
-	if historical {
+	switch lookup {
+	case idcExactRevision:
 		// The same stored revision can span multiple release intervals.
 		query = "SELECT DISTINCT h.*, citation.source_DOI, citation.analysis_result_id FROM (SELECT " +
 			idcHistoryColumns + " FROM prior_versions_index WHERE " + where + idcHistoryCitationJoin
+	case idcRetainedRevision:
+		query = "SELECT DISTINCT h.*, citation.source_DOI, citation.analysis_result_id FROM (SELECT " +
+			idcHistoryColumns + " FROM (SELECT " + idcHistoryColumns + ", " + idcNewestRetainedRevision +
+			" FROM prior_versions_index WHERE " + where + ") ranked WHERE idc_revision_rank = 1" + idcHistoryCitationJoin
 	}
 	request := map[string]any{
 		"sql":      query,

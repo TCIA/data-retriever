@@ -55,15 +55,17 @@ has read-only repository permissions and no PyPI publishing step or token.
 
 TDR uses public IDC REST directly to resolve the series UIDs or IDC S3 locators
 in the manifest. TDR checks the current public index first and queries IDC's
-history index only for unmatched exact S3 locators. A retained revision uses the
+history index for unmatched exact S3 locators and unmatched series UIDs. An
+unmatched UID resolves to the newest revision IDC retained for it (the one with
+the highest `max_idc_version`). A retained revision uses the
 metadata supplied by the history index and a directory ending in its IDC
 series UUID, so it can coexist with the current revision. TDR uses citation
 metadata from a matching current series when its dataset identity is
 unambiguous. TDR checks for
 complete, unique responses and obtains payloads directly from storage. A
 locator missing from both indexes or a listed prefix with no objects fails.
-Legacy UID manifests still use NBIA for series the current IDC index does not
-match.
+A series UID goes to NBIA only when both IDC lookups succeed and neither index
+has it; if either lookup fails, the run stops rather than rerouting to NBIA.
 
 ## Noninteractive contract
 
