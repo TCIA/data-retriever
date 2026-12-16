@@ -1,4 +1,4 @@
-"""Validate release identity before builds or uploads; never contact an index."""
+"""Validate Python release identity and dispatch eligible desktop releases."""
 import json
 import os
 from pathlib import Path
@@ -7,6 +7,9 @@ import subprocess
 import sys
 import zipfile
 from email.parser import BytesParser
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import urlopen
 
 from packaging.utils import parse_wheel_filename
 from packaging.version import Version
@@ -38,6 +41,64 @@ def desktop_tag_version(tag):
     if match["date"]:
         version += f".post{match['date']}"
     return version
+
+
+def already_on_pypi(version):
+    url = f"https://pypi.org/pypi/tcia-data-retriever/{quote(version, safe='')}/json"
+    try:
+        with urlopen(url, timeout=15) as response:
+            published = {file["filename"] for file in json.load(response)["urls"] if not file["yanked"]}
+    except HTTPError as error:
+        if error.code == 404:
+            return False
+        raise
+
+    expected = {f"tcia_data_retriever-{version}-py3-none-{platform}.whl" for platform in PLATFORMS}
+    if not expected <= published:
+        raise ValueError(f"PyPI has an incomplete release for {version}. Missing wheels: {', '.join(sorted(expected - published))}")
+    return True
+
+
+def dispatch_desktop(repository, tag, release_id, commit):
+    try:
+        version = desktop_tag_version(tag)
+    except ValueError:
+        return f"Skipped {tag}: only desktop release tags are published automatically."
+
+    if not re.fullmatch(r"[0-9]+", release_id) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("Expected a GitHub release ID and the event's commit SHA")
+
+    release = json.loads(subprocess.check_output(
+        ["gh", "api", f"repos/{repository}/releases/{release_id}"], text=True,
+    ))
+    if release["tag_name"] != tag:
+        raise ValueError(f"The release no longer points to the event's tag {tag}")
+    if release["draft"] or release["prerelease"] or not release["published_at"]:
+        return f"Skipped {tag}: the release is not published as stable."
+    if already_on_pypi(version):
+        return f"Skipped {tag}: all wheels for {version} are already on PyPI."
+
+    # A stable release may emit more than one event. The dispatcher runs are
+    # serialized per tag, and explicitly requested manual retries stay available.
+    existing_runs = subprocess.check_output(
+        ["gh", "api", "--paginate",
+         f"repos/{repository}/actions/workflows/python-release.yml/runs"
+         "?branch=main&event=workflow_dispatch&per_page=100",
+         "--jq", ".workflow_runs[] | [.display_title, .html_url] | @tsv"],
+        text=True,
+    )
+    title = f"Publish Python {tag} to pypi"
+    for run in existing_runs.splitlines():
+        run_title, run_url = run.split("\t", 1)
+        if run_title == title:
+            return f"Skipped {tag}: a production run was already dispatched. {run_url}"
+
+    run_url = subprocess.check_output(
+        ["gh", "workflow", "run", "python-release.yml", "--repo", repository, "--ref", "main",
+         "-f", f"tag={tag}", "-f", f"release_commit={commit}", "-f", "target=pypi"],
+        text=True,
+    ).strip()
+    return f"Dispatched {tag} ({commit}) to publish {version} from main. {run_url}".strip()
 
 
 def resolve_tag(tag, repo=None, *, expected_desktop_commit=""):
@@ -92,6 +153,22 @@ if __name__ == "__main__":
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             output.write(f"version={version}\ncommit={commit}\n")
         print(f"Release {version} from {commit}")
+    elif sys.argv[1] == "dispatch-desktop":
+        print(f"Handling release event: {os.environ['RELEASE_ACTION']}", flush=True)
+        decision = dispatch_desktop(
+            os.environ["GITHUB_REPOSITORY"], os.environ["RELEASE_TAG"],
+            os.environ["RELEASE_ID"], os.environ["RELEASE_COMMIT"],
+        )
+        print(decision)
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+            summary.write(decision + "\n")
+    elif sys.argv[1] == "check-pypi":
+        version = os.environ["RELEASE_VERSION"]
+        published = already_on_pypi(version)
+        if published:
+            print(f"All wheels for {version} are already on PyPI. Skipping the build and upload.")
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"already_published={str(published).lower()}\n")
     elif sys.argv[1] == "check-wheels":
         check_wheels(sys.argv[2], os.environ["RELEASE_VERSION"], os.environ["RELEASE_COMMIT"])
     else:

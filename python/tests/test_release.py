@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -6,6 +7,7 @@ import tempfile
 import shutil
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 import zipfile
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "python_release.py"
@@ -39,6 +41,79 @@ class ReleaseTests(unittest.TestCase):
         for tag in ("python-v1.23.1", "v01.23.1", "v1.23.1-rc1", "1.23.1-2026119", "v1.23.1\ncommit=x"):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 release.desktop_tag_version(tag)
+
+
+    def test_stable_desktop_release_dispatches_production_on_main(self):
+        tag = "1.24.0-20261215"
+        commit = "a" * 40
+        stable = json.dumps({"tag_name": tag, "draft": False, "prerelease": False,
+                             "published_at": "2026-12-15T20:58:12Z"})
+        run_url = "https://github.com/TCIA/data-retriever/actions/runs/123"
+        with patch.object(release, "already_on_pypi", return_value=False), \
+             patch.object(subprocess, "check_output", side_effect=[stable, "", run_url]) as gh:
+            result = release.dispatch_desktop("TCIA/data-retriever", tag, "99", commit)
+        self.assertIn(run_url, result)
+        self.assertEqual(gh.call_args_list[0].args[0], ["gh", "api", "repos/TCIA/data-retriever/releases/99"])
+        self.assertEqual(gh.call_args.args[0], [
+            "gh", "workflow", "run", "python-release.yml", "--repo", "TCIA/data-retriever",
+            "--ref", "main", "-f", f"tag={tag}", "-f", f"release_commit={commit}", "-f", "target=pypi",
+        ])
+
+    def test_promoted_release_dispatches_once_across_release_events(self):
+        tag = "1.24.0-20261215"
+        commit = "a" * 40
+        metadata = {"tag_name": tag, "draft": False, "prerelease": True,
+                    "published_at": "2026-12-15T20:58:12Z"}
+        prerelease = json.dumps(metadata)
+        stable = json.dumps({**metadata, "prerelease": False})
+        production_run = f"Publish Python {tag} to pypi\thttps://example.com/run/123"
+        test_run = f"Publish Python {tag} to testpypi\thttps://example.com/run/122"
+        responses = [prerelease, stable, test_run, "https://example.com/run/123",
+                     stable, f"{test_run}\n{production_run}"]
+        with patch.object(release, "already_on_pypi", return_value=False), \
+             patch.object(subprocess, "check_output", side_effect=responses) as gh:
+            self.assertIn("not published as stable", release.dispatch_desktop("TCIA/data-retriever", tag, "99", commit))
+            self.assertIn("Dispatched", release.dispatch_desktop("TCIA/data-retriever", tag, "99", commit))
+            self.assertIn("already dispatched", release.dispatch_desktop("TCIA/data-retriever", tag, "99", commit))
+        self.assertEqual(sum(call.args[0][:3] == ["gh", "workflow", "run"] for call in gh.call_args_list), 1)
+
+    def test_dispatch_skips_python_tags_and_already_published_versions(self):
+        commit = "a" * 40
+        tag = "1.24.0-20261215"
+        stable = json.dumps({"tag_name": tag, "draft": False, "prerelease": False,
+                             "published_at": "2026-12-15T20:58:12Z"})
+        with patch.object(release, "already_on_pypi", return_value=True) as pypi, \
+             patch.object(subprocess, "check_output", return_value=stable) as gh:
+            self.assertIn("only desktop release tags", release.dispatch_desktop("TCIA/data-retriever", "python-v1.0.0", "98", commit))
+            gh.assert_not_called()
+            self.assertIn("already on PyPI", release.dispatch_desktop("TCIA/data-retriever", tag, "99", commit))
+            gh.assert_called_once()
+            pypi.assert_called_once_with("1.24.0.post20261215")
+
+    def test_dispatch_fails_on_lookup_error_or_retagged_release(self):
+        tag = "1.24.0-20261215"
+        with patch.object(subprocess, "check_output", side_effect=subprocess.CalledProcessError(1, "gh")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                release.dispatch_desktop("TCIA/data-retriever", tag, "99", "a" * 40)
+        with patch.object(subprocess, "check_output", return_value='{"tag_name": "1.25.0"}'):
+            with self.assertRaisesRegex(ValueError, "no longer points"):
+                release.dispatch_desktop("TCIA/data-retriever", tag, "99", "a" * 40)
+
+    def test_pypi_preflight_requires_the_complete_platform_matrix(self):
+        version = "1.24.0.post20261215"
+        files = [{"filename": f"tcia_data_retriever-{version}-py3-none-{platform}.whl", "yanked": False}
+                 for platform in release.PLATFORMS]
+        for urls in (files[:-1], [{**files[0], "yanked": True}, *files[1:]]):
+            with patch.object(release, "urlopen", return_value=io.StringIO(json.dumps({"urls": urls}))):
+                with self.assertRaisesRegex(ValueError, "incomplete release"):
+                    release.already_on_pypi(version)
+        with patch.object(release, "urlopen", return_value=io.StringIO(json.dumps({"urls": files}))):
+            self.assertTrue(release.already_on_pypi(version))
+        with patch.object(release, "urlopen", side_effect=HTTPError("https://pypi.org", 404, "Not Found", {}, None)):
+            self.assertFalse(release.already_on_pypi(version))
+        with patch.object(release, "urlopen", side_effect=HTTPError("https://pypi.org", 503, "Unavailable", {}, None)):
+            with self.assertRaises(HTTPError):
+                release.already_on_pypi(version)
 
     def wheels(self, directory, *, commit="a" * 40):
         for platform in release.PLATFORMS:
