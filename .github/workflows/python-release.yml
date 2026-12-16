@@ -1,8 +1,10 @@
 name: Publish Python release
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish Python {0} to {1}', inputs.tag, inputs.target) || format('Check desktop release {0} ({1})', github.event.release.tag_name, github.event.action) }}
 
 on:
   release:
-    types: [published]
+    # Stable publication and promotion can both announce the same tag.
+    types: [published, released]
   workflow_dispatch:
     inputs:
       tag:
@@ -23,28 +25,34 @@ permissions:
   contents: read
 
 concurrency:
-  group: python-release-${{ inputs.tag || github.run_id }}
+  group: python-release-${{ github.event_name == 'release' && format('event-{0}', github.event.release.tag_name) || format('dispatch-{0}', inputs.tag) }}
   cancel-in-progress: false
 
 jobs:
   dispatch-desktop:
-    if: >-
-      github.event_name == 'release' &&
-      github.repository == 'TCIA/data-retriever' &&
-      !github.event.release.prerelease &&
-      !startsWith(github.event.release.tag_name, 'python-v')
+    if: github.event_name == 'release' && github.repository == 'TCIA/data-retriever'
     runs-on: ubuntu-latest
     permissions:
       actions: write
+      contents: read
     steps:
-      - name: Start the production wheel workflow on main
+      # Use the reviewed dispatcher on main even when the desktop tag is older.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python -m pip install packaging
+      - name: Check the release and dispatch production wheels
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_ID: ${{ github.event.release.id }}
+          RELEASE_ACTION: ${{ github.event.action }}
           RELEASE_COMMIT: ${{ github.sha }}
-        run: |
-          gh workflow run python-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            -f "tag=$RELEASE_TAG" -f "release_commit=$RELEASE_COMMIT" -f target=pypi
+        run: python scripts/python_release.py dispatch-desktop
 
   prepare:
     if: github.event_name == 'workflow_dispatch'
@@ -52,6 +60,7 @@ jobs:
     outputs:
       version: ${{ steps.release.outputs.version }}
       commit: ${{ steps.release.outputs.commit }}
+      already_published: ${{ steps.existing.outputs.already_published }}
     steps:
       - name: Require dispatch from main in the TCIA repository
         env:
@@ -84,9 +93,16 @@ jobs:
               exit 1
             fi
           fi
+      - name: Check for a completed desktop upload
+        id: existing
+        if: inputs.release_commit != '' && inputs.target == 'pypi'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: python scripts/python_release.py check-pypi
 
   build:
     needs: prepare
+    if: needs.prepare.outputs.already_published != 'true'
     uses: ./.github/workflows/python-wheels.yml
     with:
       release_version: ${{ needs.prepare.outputs.version }}
