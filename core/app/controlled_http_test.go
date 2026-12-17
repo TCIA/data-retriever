@@ -104,8 +104,16 @@ func TestControlledDownloadRefreshesOnceAndKeepsSecretsOutOfLogs(t *testing.T) {
 		}
 	})
 	auth := &Gen3AuthManager{client: client, apiKey: "secret-key"}
-	info := &FileInfo{DRSURI: "drs://" + controlledDRSHost + "/dg.4DFC/object", FileName: "file.bin", FileSize: "7"}
 	output := t.TempDir()
+	manifest := filepath.Join(output, "manifest.csv")
+	if err := os.WriteFile(manifest, []byte("File ID,File Name,File Size\ndg.4DFC/object,file.bin,1.01 MB\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := decodeSpreadsheet(manifest)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("decode General Commons manifest: got %d files, error %v", len(files), err)
+	}
+	info := files[0]
 	if err := info.downloadFromGen3(context.Background(), output, client, auth, &Options{}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -216,14 +224,20 @@ func TestDirectIntegrityBeforePromotion(t *testing.T) {
 	md5sum, sha256sum := md5.Sum(payload), sha256.Sum256(payload)
 	for _, tc := range []struct {
 		name, size, md5, sha256 string
-		success                 bool
+		wantError               string
 	}{
-		{"verified", "7", hex.EncodeToString(md5sum[:]), hex.EncodeToString(sha256sum[:]), true},
-		{"wrong size", "8", "", "", false},
-		{"wrong checksum", "7", strings.Repeat("0", 32), "", false},
-		{"malformed checksum", "7", "invalid", "", false},
-		{"invalid size", "7 MB", "", "", false},
-		{"no metadata", "", "", "", true},
+		{"verified", "7", hex.EncodeToString(md5sum[:]), hex.EncodeToString(sha256sum[:]), ""},
+		{"wrong size", "8", "", "", "direct-file size mismatch"},
+		{"exact bytes with unit", "7 bytes", "", "", ""},
+		{"wrong exact bytes with unit", "8 B", "", "", "direct-file size mismatch"},
+		{"rounded size", "1.01 MB", "", "", ""},
+		{"rounded size with checksum", "1,002.26 KiB", "", hex.EncodeToString(sha256sum[:]), ""},
+		{"wrong checksum with rounded size", "102 KB", strings.Repeat("0", 32), "", "direct-file checksum mismatch"},
+		{"malformed checksum", "7", "invalid", "", "invalid supplied direct-file checksum"},
+		{"invalid size unit", "7 widgets", "", "", "invalid direct-file byte count"},
+		{"negative size", "-7 MB", "", "", "invalid direct-file byte count"},
+		{"malformed rounded size", "1,2.01 MB", "", "", "invalid direct-file byte count"},
+		{"no metadata", "", "", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(payload) }))
@@ -235,12 +249,15 @@ func TestDirectIntegrityBeforePromotion(t *testing.T) {
 				t.Fatal(err)
 			}
 			err := info.downloadDirect(context.Background(), output, srv.Client(), options, nil, nil)
-			if (err == nil) != tc.success {
-				t.Fatalf("success=%t, err=%v", tc.success, err)
+			if tc.wantError == "" && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if tc.wantError != "" && (err == nil || !strings.Contains(err.Error(), tc.wantError)) {
+				t.Fatalf("expected error containing %q, got %v", tc.wantError, err)
 			}
 			actual, _ := os.ReadFile(final)
 			want := "previous"
-			if tc.success {
+			if tc.wantError == "" {
 				want = "payload"
 			}
 			if string(actual) != want {
