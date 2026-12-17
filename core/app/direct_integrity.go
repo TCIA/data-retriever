@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -119,16 +120,36 @@ func directFileVerified(path string, info *FileInfo, output string) bool {
 	return verified
 }
 
-// FileSize describes payload bytes for direct/DRS files; NBIA series archives
-// use a different (uncompressed) meaning and never call this helper.
-func directIntegrity(info *FileInfo) (int64, string, string, error) {
-	size := int64(-1)
-	if raw := strings.TrimSpace(info.FileSize); raw != "" {
-		parsed, err := strconv.ParseInt(strings.ReplaceAll(raw, ",", ""), 10, 64)
-		if err != nil || parsed < 0 {
-			return -1, "", "", fmt.Errorf("invalid direct-file byte count")
+var directFileSizeWithUnit = regexp.MustCompile(`(?i)^((?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?)[[:space:]]*(bytes?|b|[kmgtpe]i?b)$`)
+
+// Direct/DRS file sizes describe the downloaded payload. General Commons also
+// publishes rounded labels such as "1.01 MB", which cannot establish an exact
+// byte count. Keep those sizes unknown so response-length and checksum checks
+// can still run. NBIA archive sizes use a different (uncompressed) meaning.
+func directExpectedSize(raw string) (int64, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return -1, nil
+	}
+	if parts := directFileSizeWithUnit.FindStringSubmatch(raw); parts != nil {
+		switch strings.ToLower(parts[2]) {
+		case "b", "byte", "bytes":
+			raw = parts[1]
+		default:
+			return -1, nil
 		}
-		size = parsed
+	}
+	size, err := strconv.ParseInt(strings.ReplaceAll(raw, ",", ""), 10, 64)
+	if err != nil || size < 0 {
+		return -1, fmt.Errorf("invalid direct-file byte count")
+	}
+	return size, nil
+}
+
+func directIntegrity(info *FileInfo) (int64, string, string, error) {
+	size, err := directExpectedSize(info.FileSize)
+	if err != nil {
+		return -1, "", "", err
 	}
 	md5sum, sha256sum := strings.ToLower(strings.TrimSpace(info.MD5)), strings.ToLower(strings.TrimSpace(info.SHA256))
 	for _, sum := range []struct {
